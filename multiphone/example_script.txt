@@ -1,0 +1,10 @@
+# ตัวอย่าง: เตรียมเครื่องทดสอบแอปทุกเครื่อง
+key wakeup
+shell svc power stayon usb
+shell settings put global window_animation_scale 0
+shell settings put global transition_animation_scale 0
+shell settings put global animator_duration_scale 0
+install app-debug.apk --grant
+launch com.example.myapp
+sleep 5
+screenshot --out shots
