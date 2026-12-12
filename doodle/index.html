@@ -77,7 +77,7 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <details id="keys" style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">ตั้งค่า API key (เก็บไว้ในเครื่องนี้เท่านั้น)</summary>
 <div style="display:grid;gap:8px;margin-top:8px">
 <label>OpenAI API key<input id="kOai" type="password" autocomplete="off" class="kin"></label>
-<label>โมเดล GPT<input id="mGpt" value="gpt-5" class="kin"></label>
+<label>โมเดล GPT<input id="mGpt" value="" placeholder="เว้นว่างได้ ระบบเลือกรุ่นล่าสุดให้" class="kin"></label>
 <label>ElevenLabs API key<input id="kEl" type="password" autocomplete="off" class="kin"></label>
 <label>Voice ID<input id="vEl" value="pNInz6obpgDQGcFmaJgB" class="kin"></label>
 <label>โมเดลเสียง<input id="mEl" value="eleven_v3" class="kin"></label>
@@ -548,12 +548,29 @@ const keyGet = id => { try { return localStorage.getItem('dcs_' + id) || ''; } c
 $('envNote').textContent = IN_CLAUDE ? 'หมายเหตุ: หน้านี้เปิดอยู่บน claude.ai ซึ่งไม่อนุญาตให้เรียก GPT หรือ ElevenLabs จากหน้าเว็บ ให้เขียนบทด้วย Claude แทน หรือเปิดไฟล์เดียวกันนี้จากเว็บของคุณเองเพื่อใช้ GPT และ ElevenLabs' : 'คีย์ถูกเก็บไว้ในเบราว์เซอร์นี้เท่านั้น';
 if (!IN_CLAUDE) { const o = $('swriter').querySelector('[value=claude]'); o.disabled = true; } else { $('swriter').value = 'claude'; }
 function parseJSON(t) { t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(a >= 0 ? t.slice(a, b + 1) : t); }
-async function gpt(prompt, json) {
+async function pickModel(key) {
+  const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + key } });
+  if (!r.ok) return null;
+  const ids = (await r.json()).data.map(m => m.id).filter(id => /^(gpt-\d|o\d)/.test(id) && !/(audio|realtime|image|tts|transcribe|search|codex|instruct|preview|nano|oss|\d{4}-\d{2}-\d{2})/.test(id));
+  const score = id => { const m = id.match(/^gpt-(\d+)(?:\.(\d+))?/); let v = m ? +m[1] * 100 + (+m[2] || 0) : 0; if (/mini/.test(id)) v -= 30; if (/chat-latest/.test(id)) v -= 5; if (/pro/.test(id)) v -= 40; return v; };
+  ids.sort((a, b) => score(b) - score(a));
+  return ids[0] || null;
+}
+async function gpt(prompt, json, retried) {
   const key = $('kOai').value.trim(); if (!key) throw new Error('ยังไม่ได้ใส่ OpenAI API key');
-  const body = { model: $('mGpt').value.trim() || 'gpt-5', messages: [{ role: 'user', content: prompt }] };
+  let model = $('mGpt').value.trim();
+  if (!model) { model = await pickModel(key) || 'gpt-4.1'; $('mGpt').value = model; try { localStorage.setItem('dcs_mGpt', model); } catch (e) { } }
+  const body = { model, messages: [{ role: 'user', content: prompt }] };
   if (json) body.response_format = { type: 'json_object' };
   const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
-  if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { } throw new Error(`GPT ${r.status}${r.status === 401 ? ' (key ไม่ถูกต้อง)' : r.status === 429 ? ' (เกินโควตา)' : ''} ${m}`); }
+  if (!r.ok) {
+    let m = ''; try { m = (await r.json()).error.message; } catch (e) { }
+    if (!retried && (r.status === 404 || (r.status === 400 && /model/i.test(m)))) {
+      const nm = await pickModel(key);
+      if (nm && nm !== model) { $('mGpt').value = nm; try { localStorage.setItem('dcs_mGpt', nm); } catch (e) { } return gpt(prompt, json, true); }
+    }
+    throw new Error(`GPT ${r.status}${r.status === 401 ? ' (key ไม่ถูกต้อง)' : r.status === 429 ? ' (เกินโควตา)' : ''} ${m}`);
+  }
   const j = await r.json(); const t = j.choices[0].message.content; return json ? parseJSON(t) : t;
 }
 async function llm(prompt, json, tier = 'complex') {
