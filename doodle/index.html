@@ -711,23 +711,57 @@ $('bVoice').addEventListener('click', async () => {
   const key = $('kEl').value.trim(); if (!key) { $('wStat').textContent = 'ยังไม่ได้ใส่ ElevenLabs API key'; $('keys').open = true; return; }
   if (!/^sk_/.test(key)) { $('wStat').textContent = 'คีย์ ElevenLabs ต้องขึ้นต้นด้วย sk_ (ที่ใส่อยู่น่าจะเป็น Key ID) ให้สร้างคีย์ใหม่ที่ elevenlabs.io → Settings → API Keys แล้วคัดลอกตัวที่ขึ้นต้น sk_ มาใส่'; $('keys').open = true; return; }
   const vid = $('vEl').value.trim() || 'pNInz6obpgDQGcFmaJgB';
-  $('bVoice').disabled = true; $('wStat').textContent = 'ElevenLabs กำลังสร้างเสียง…';
+  $('bVoice').disabled = true; stop();
   try {
+    // split into chunks of <= 900 characters at line / space boundaries
+    const lines = text.split(/\n+/).map(x => x.trim()).filter(Boolean), chunks = []; let cur = '';
+    for (const l of lines) { if ((cur + '\n' + l).length > 900 && cur) { chunks.push(cur); cur = l; } else cur = cur ? cur + '\n' + l : l; }
+    if (cur) chunks.push(cur);
     const models = [$('mEl').value.trim() || 'eleven_v3', 'eleven_v3', 'eleven_multilingual_v2'].filter((v, i, a) => a.indexOf(v) === i);
-    let j = null, lastErr = '';
-    for (const model_id of models) {
-      const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(vid)}/with-timestamps?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify({ text, model_id }) });
-      if (r.ok) { j = await r.json(); break; }
-      let m = ''; try { const e = await r.json(); m = (e.detail && (e.detail.message || e.detail.status)) || JSON.stringify(e).slice(0, 160); } catch (e) { }
-      lastErr = `${r.status} ${m}`; if (r.status === 401 || r.status === 402) break;
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const decode = ab => new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+    const call = async (url, body, json) => {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 120000);
+      try { return await fetch(url, { method: 'POST', headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: json ? 'application/json' : 'audio/mpeg' }, body: JSON.stringify(body), signal: ctl.signal }); }
+      finally { clearTimeout(to); }
+    };
+    const errText = async r => { try { const e = await r.json(); return `${r.status} ` + ((e.detail && (e.detail.message || e.detail.status)) || JSON.stringify(e).slice(0, 160)); } catch (e) { return String(r.status); } };
+    let goodModel = null, useTs = true; const bufs = [], aligns = [];
+    for (let ci = 0; ci < chunks.length; ci++) {
+      $('wStat').textContent = `ElevenLabs กำลังสร้างเสียง ช่วงที่ ${ci + 1}/${chunks.length}…`;
+      let got = null, lastErr = '';
+      for (const model_id of goodModel ? [goodModel] : models) {
+        for (const ts of useTs ? [true, false] : [false]) {
+          const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(vid)}${ts ? '/with-timestamps' : ''}?output_format=mp3_44100_128`;
+          let r;
+          try { r = await call(url, { text: chunks[ci], model_id }, ts); }
+          catch (e) { lastErr = e.name === 'AbortError' ? 'หมดเวลารอ' : 'เชื่อมต่อไม่ได้ (' + (e.message || e) + ')'; continue; }
+          if (!r.ok) { lastErr = await errText(r); if (r.status === 401 || r.status === 402) throw new Error(lastErr); continue; }
+          if (ts) { const j = await r.json(); const bin = atob(j.audio_base64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); got = { ab: u.buffer, al: (j.normalized_alignment && j.normalized_alignment.characters) ? j.normalized_alignment : j.alignment }; }
+          else { got = { ab: await r.arrayBuffer(), al: null }; useTs = false; }
+          goodModel = model_id; break;
+        }
+        if (got) break;
+      }
+      if (!got) throw new Error(lastErr || 'ไม่ทราบสาเหตุ');
+      bufs.push(await decode(got.ab)); aligns.push(got.al);
     }
-    if (!j) throw new Error(lastErr);
-    const bin = atob(j.audio_base64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    const blob = new Blob([u], { type: 'audio/mpeg' });
-    S.align = j.normalized_alignment && j.normalized_alignment.characters ? j.normalized_alignment : j.alignment; S.alignText = text;
-    await takeFile(new File([blob], 'elevenlabs_voice.mp3', { type: 'audio/mpeg' }), true);
-    S.voiceBlob = blob;
-    $('wStat').textContent = `สร้างเสียงแล้ว ยาว ${fmt(S.dur)} นาที · ซับจะตรงกับเสียงทุกคำ`;
+    // join chunks with a short gap
+    const sr = bufs[0].sampleRate, nch = Math.max(...bufs.map(b => b.numberOfChannels)), gap = Math.round(sr * .25);
+    const total = bufs.reduce((t, b) => t + b.length, 0) + gap * (bufs.length - 1);
+    const out = new AudioBuffer({ length: total, numberOfChannels: nch, sampleRate: sr });
+    let off = 0; const offs = [];
+    for (const b of bufs) { offs.push(off / sr); for (let c = 0; c < nch; c++) out.getChannelData(c).set(b.getChannelData(Math.min(c, b.numberOfChannels - 1)), off); off += b.length + gap; }
+    ac.close && ac.close();
+    if (aligns.every(Boolean)) {
+      const chars = [], st = [];
+      aligns.forEach((al, i) => { al.characters.forEach((ch, k) => { chars.push(ch); st.push(al.character_start_times_seconds[k] + offs[i]); }); chars.push('\n'); st.push(offs[i] + bufs[i].duration); });
+      S.align = { characters: chars, character_start_times_seconds: st }; S.alignText = text;
+    } else S.align = null;
+    S.buf = out; S.dur = out.duration; S.filename = 'elevenlabs_doodle.mp4';
+    $('audioName').textContent = 'เสียงจาก ElevenLabs'; $('aStat').textContent = `ความยาว ${fmt(S.dur)} นาที` + (S.dur > 170 ? ' · ยาวเกิน 2:50 ตอนส่งออกจะเร่งเสียงให้' : '');
+    ready();
+    $('wStat').textContent = `สร้างเสียงแล้ว ยาว ${fmt(S.dur)} นาที (โมเดล ${goodModel})` + (S.align ? ' · ซับตรงกับเสียงทุกคำ' : ' · ซับจะเทียบจากจังหวะหยุดของเสียง');
   } catch (e) { $('wStat').textContent = 'สร้างเสียงไม่สำเร็จ: ' + (e.message || e); }
   $('bVoice').disabled = false;
 });
