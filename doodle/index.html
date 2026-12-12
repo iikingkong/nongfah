@@ -551,14 +551,19 @@ function parseJSON(t) { t = String(t || '').trim().replace(/^```(?:json)?/i, '')
 async function pickModel(key) {
   const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + key } });
   if (!r.ok) return null;
-  const ids = (await r.json()).data.map(m => m.id).filter(id => /^(gpt-\d|o\d)/.test(id) && !/(audio|realtime|image|tts|transcribe|search|codex|instruct|preview|nano|oss|\d{4}-\d{2}-\d{2})/.test(id));
-  const score = id => { const m = id.match(/^gpt-(\d+)(?:\.(\d+))?/); let v = m ? +m[1] * 100 + (+m[2] || 0) : 0; if (/mini/.test(id)) v -= 30; if (/chat-latest/.test(id)) v -= 5; if (/pro/.test(id)) v -= 40; return v; };
-  ids.sort((a, b) => score(b) - score(a));
-  return ids[0] || null;
+  const all = (await r.json()).data.map(m => m.id);
+  // only general-purpose flagship text models: gpt-N, gpt-N.M, optionally -mini or -chat-latest
+  const ok = all.filter(id => /^gpt-\d+(\.\d+)?(-mini|-chat-latest)?$/.test(id));
+  const ver = id => { const m = id.match(/^gpt-(\d+)(?:\.(\d+))?/); return +m[1] * 100 + (+m[2] || 0); };
+  const score = id => ver(id) * 10 + (/-mini$/.test(id) ? 0 : /-chat-latest$/.test(id) ? 5 : 9);
+  ok.sort((x, y) => score(y) - score(x));
+  return ok[0] || (all.includes('gpt-4.1') ? 'gpt-4.1' : null);
 }
+const BAD_MODEL = id => !/^gpt-\d+(\.\d+)?(-mini|-chat-latest)?$/.test(id) && !/^gpt-4o/.test(id);
 async function gpt(prompt, json, retried) {
   const key = $('kOai').value.trim(); if (!key) throw new Error('ยังไม่ได้ใส่ OpenAI API key');
   let model = $('mGpt').value.trim();
+  if (model && BAD_MODEL(model) && localStorage.getItem && (() => { try { return localStorage.getItem('dcs_mGpt') === model; } catch (e) { return false; } })()) model = '';
   if (!model) { model = await pickModel(key) || 'gpt-4.1'; $('mGpt').value = model; try { localStorage.setItem('dcs_mGpt', model); } catch (e) { } }
   const body = { model, messages: [{ role: 'user', content: prompt }] };
   if (json) body.response_format = { type: 'json_object' };
@@ -704,6 +709,7 @@ $('bVoice').addEventListener('click', async () => {
   const text = $('script').value.trim(); if (!text) { $('wStat').textContent = 'ยังไม่มีสคริปต์'; return; }
   if (IN_CLAUDE) { $('wStat').textContent = 'บน claude.ai เรียก ElevenLabs จากหน้าเว็บไม่ได้ ให้สร้างเสียงที่ elevenlabs.io แล้วอัปโหลด MP3 ในขั้นที่ 1 หรือเปิดไฟล์นี้จากเว็บของคุณเอง'; return; }
   const key = $('kEl').value.trim(); if (!key) { $('wStat').textContent = 'ยังไม่ได้ใส่ ElevenLabs API key'; $('keys').open = true; return; }
+  if (!/^sk_/.test(key)) { $('wStat').textContent = 'คีย์ ElevenLabs ต้องขึ้นต้นด้วย sk_ (ที่ใส่อยู่น่าจะเป็น Key ID) ให้สร้างคีย์ใหม่ที่ elevenlabs.io → Settings → API Keys แล้วคัดลอกตัวที่ขึ้นต้น sk_ มาใส่'; $('keys').open = true; return; }
   const vid = $('vEl').value.trim() || 'pNInz6obpgDQGcFmaJgB';
   $('bVoice').disabled = true; $('wStat').textContent = 'ElevenLabs กำลังสร้างเสียง…';
   try {
