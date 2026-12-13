@@ -46,7 +46,7 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 .bar{height:16px;border:3px solid var(--line);border-radius:10px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;width:0;background:var(--mint)}
 </style>
-<header><div class="in"><div><h1><span>Doodle</span> Clip Studio</h1><p>ใส่เสียง MP3 กับสคริปต์ แล้วระบบจะทำคลิปแนว doodle 9:16 ให้ มีตัวละครผมหยิกกับหุ่นยนต์ตัวเล็ก เส้นหมึกสั่น พื้นกระดาษสีน้ำ และซับแถบเหลืองด้านบน</p></div></div></header>
+<header><div class="in"><div><h1><span>Doodle</span> Clip Studio</h1><p>ใส่เสียง MP3 กับสคริปต์ แล้วระบบจะทำคลิปแนว doodle 9:16 ให้ วาดภาพตามเรื่องในบท เส้นหมึกสั่น พื้นกระดาษสีน้ำ และซับแถบเหลืองด้านบน</p></div></div></header>
 <main>
 <section>
 <style>
@@ -662,8 +662,6 @@ You are also the video EDITOR: give every scene "cam" (camera move during the sc
 MOTION IS ESSENTIAL — the clip must feel animated, never static: in most scenes a character enters (enter) or walks somewhere (walk_to + walk_at) when the narration moves on; every object should move ("fly","rise","fall","cross","orbit","float","spin","grow" — not "none"); stagger "at" times so something new appears every 2-4 seconds; add a scene "fx" where it fits: one of ["none","rain","snow","embers","bubbles","dust","sparkles","confetti","speed","shooting_stars"] (rain/embers/shooting_stars for drama, sparkles for wonder, speed for fast action, dust for deserts, bubbles for ocean).
 Scenes must cover 0 to DURATION continuously without gaps (scene[i].end == scene[i+1].start), each 5 to 25 seconds, cut at caption boundaries, about one scene per 2-4 captions.
 Item types (x,y are fractions 0..1 of a 1080x1920 portrait frame; the top band y<0.16 is the yellow subtitle bar so never place things there; characters stand on the floor automatically):
-{"t":"man","x":0.2,"poses":[3-6 of "down|point|up|wave|hold|chin|shrug|hip|type"],"face":"calm|happy|wow|worry|sleep","talk":bool,"enter":"left|right|none","walk_to":0..1,"walk_at":seconds,"exit":"left|right|none"}  (poses cycle every ~2.6 s while he talks)
-{"t":"bot","x":0.8,"face":"happy|wow|worry|calm|sleep","arms":"down|up|wave|shrug|point","hop":bool,"enter":"left|right|none","walk_to":0..1,"walk_at":seconds}
 {"t":"person","kind":one of ${JSON.stringify(Object.keys(PEOPLE))},"x":0.5,"size":0.6..1.2,"poses":[...],"face":"calm|happy|wow|worry","talk":bool,"enter":"left|right|none","walk_to":0..1,"walk_at":seconds,"exit":"left|right|none","flip":bool}  (people IN the story: astronauts, scientists, villagers, pilots, a crying woman...)
 {"t":"crowd","x":0.5,"n":3..8}  (a group of people)
 {"t":"obj","kind":one of ${JSON.stringify(OBJ_KEYS)},"x":0.5,"y":0.5,"size":0.5..2,"at":seconds,"move":"none|float|fly|cross|rise|fall|orbit|spin|grow","left":"text","right":"text"}  (left/right only for kind "scale")
@@ -671,8 +669,8 @@ Item types (x,y are fractions 0..1 of a 1080x1920 portrait frame; the top band y
 {"t":"label","text":"short Thai","x":0.5,"y":0.45,"at":seconds,"color":"yellow|white|red|mint|navy","size":32..48}  (max 26 chars)
 {"t":"note","lines":["..",".."],"y":0.35,"at":seconds}  (sticky note for caveats like "no evidence")
 {"t":"cross","x":0.5,"y":0.5,"size":1,"at":seconds}  (red X drawn over something wrong)
-SHOW THE STORY, NOT THE HOSTS: each scene must depict what the narration is talking about at that moment — if it talks about a spaceship, show the spaceship flying; a person → a "person" of the right kind doing it; a place → that place (background + objects like pyramid, castle, temple, mountain, volcano, cave); animals → the animals. The hosts ("man" + "bot") are OPTIONAL narrators: use them only in the opening scene, the closing scene, or a scene where they explain/react — at most about one scene in three, and never in every scene.
-Rules: every scene has 3-8 items; time each item's "at" to the moment the narration mentions it; keep text Thai, short, never a copy of the subtitle; at most 3 labels visible at once and spread them vertically (y 0.25-0.75) so they don't overlap each other, objects, or characters' heads (characters occupy y>0.55 near their x); when the hosts appear, man is usually x 0.2-0.3 and bot x 0.75-0.85; use space/moon/sky backgrounds for space topics, night or ghost settings for horror, etc.; real named people must NOT be drawn as characters — show their name on a label instead; use "big" for years and key numbers. In "warnings" (Thai), list factual errors or misspellings you notice in the script (or [] if none).`;
+SHOW THE STORY: each scene depicts what the narration is talking about at that moment — a spaceship → the spaceship flying; a person → a "person" of the right kind doing it; a place → that place (background + objects like pyramid, castle, temple, mountain, volcano, cave); animals → the animals. There are NO host/narrator characters: never add a recurring presenter (no curly-haired man, no little robot), even if the user's style text mentions them. KEEP IT CLEAN AND UNCLUTTERED: one clear main subject per scene, plenty of empty paper.
+Rules: every scene has 2-5 items (1 main subject, at most 1 supporting object, 1-2 short labels); time each item's "at" to the moment the narration mentions it; keep text Thai, short, never a copy of the subtitle; at most 3 labels visible at once and spread them vertically (y 0.25-0.75) so they don't overlap each other, objects, or characters' heads (characters occupy y>0.55 near their x);  use space/moon/sky backgrounds for space topics, night or ghost settings for horror, etc.; real named people must NOT be drawn as characters — show their name on a label instead; use "big" for years and key numbers. In "warnings" (Thai), list factual errors or misspellings you notice in the script (or [] if none).`;
 const IN_CLAUDE = !!window.claude;
 const keyGet = id => { try { return localStorage.getItem('dcs_' + id) || ''; } catch (e) { return ''; } };
 ['kAnt', 'mAnt', 'kOai', 'mGpt', 'kEl', 'vEl', 'mEl'].forEach(id => { const el = $(id), v = keyGet(id); if (v) el.value = v; el.addEventListener('change', () => { try { localStorage.setItem('dcs_' + id, el.value.trim()); } catch (e) { } }); });
@@ -751,12 +749,11 @@ function planQuick() {
   let i = 0, n = 0;
   while (i < caps.length) {
     const j = Math.min(caps.length, i + 3), start = n ? sc[n - 1].end : 0, end = j < caps.length ? caps[j].a : S.dur;
-    const last = j >= caps.length, hosts = n === 0 || last;
-    const items = hosts ? [{ t: 'man', x: .24, pose: 'point', face: 'calm', talk: true, enter: 'left' }, { t: 'bot', x: .8, face: 'happy', arms: 'wave', enter: 'right' }] : [];
+    const hosts = false, items = [];
     const text = caps.slice(i, j).map(c => c.s).join(' ');
-    const found = KW.filter(([re]) => re.test(text)).slice(0, 3);
+    const found = KW.filter(([re]) => re.test(text)).slice(0, 2);
     found.forEach(([, it], q) => { const o = { ...it, at: caps[i].a + q * 1.2 }; if (o.t === 'obj') { o.x = [.5, .3, .72][q]; o.y = hosts ? [.42, .38, .48][q] : [.5, .4, .62][q]; o.move = o.move || ['float', 'fly', 'rise'][q]; } else { o.x = [.5, .3, .72][q]; o.enter = q % 2 ? 'right' : 'left'; } items.push(o); });
-    if (!hosts && !found.length) items.push({ t: 'man', x: .3, pose: 'chin', talk: true, enter: 'left' });
+    if (!found.length) { const g = ({ space: ['planet', 'galaxy', 'star', 'telescope', 'spaceship'], mystery: ['ufo', 'book', 'qmark', 'cave'], horror: ['ghost', 'house', 'tree'], history: ['pyramid', 'castle', 'book', 'temple'], story: ['house', 'tree', 'book'], facts: ['lightbulb', 'book', 'earth'], nature: ['tree', 'mountain', 'bird', 'fish'], money: ['money', 'chart_up', 'lightbulb'] })[$('genre').value] || ['earth', 'book', 'lightbulb']; const ks = g.filter(k => OBJ[k]); items.push({ t: 'obj', kind: ks[n % ks.length] || 'earth', x: .5, y: .5, size: 1.2, move: 'float', at: caps[i].a }); }
     for (let k = i; k < j; k++) {
       const s = caps[k].s; const yr = s.match(/(1[5-9]\d\d|20\d\d)/);
       if (yr && !items.some(o => o.t === 'big')) items.push({ t: 'big', text: yr[1], y: .24, at: caps[k].a });
@@ -785,9 +782,9 @@ function sanitizePlan(p) {
     return r;
   };
   const CAMS = ['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'pan_up', 'punch', 'shake'], TRS = ['fade', 'flash', 'wipe', 'cut'];
-  const sc = p.scenes.map(s => ({ start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', fx: ['rain', 'snow', 'embers', 'bubbles', 'dust', 'sparkles', 'confetti', 'speed', 'shooting_stars'].includes(s.fx) ? s.fx : 'none', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).slice(0, 12).map(fixItem) })).sort((a, b) => a.start - b.start);
+  const sc = p.scenes.map(s => ({ start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', fx: ['rain', 'snow', 'embers', 'bubbles', 'dust', 'sparkles', 'confetti', 'speed', 'shooting_stars'].includes(s.fx) ? s.fx : 'none', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).filter(o => o && o.t !== 'man' && o.t !== 'bot').slice(0, 8).map(fixItem) })).sort((a, b) => a.start - b.start);
   sc.forEach((s, i) => {
-    const chars = s.items.filter(o => o.t === 'man' || o.t === 'bot' || o.t === 'person');
+    const chars = s.items.filter(o => o.t === 'person');
     if (chars.length && !chars.some(o => o.enter || o.walk_to != null)) {
       const m = chars[i % chars.length];
       if (i % 2 === 0) m.enter = (m.x ?? .5) < .5 ? 'left' : 'right';
@@ -859,19 +856,20 @@ $('bQuick').addEventListener('click', () => buildPlan(false));
 
 
 /* ================= genres + style prompt ================= */
-const DEFAULT_STYLE = `ทำคลิปแนว doodle แบบคลิปตัวอย่าง (ตัวละครผอมผมหยิก + หุ่นยนต์ตัวเล็ก เส้นหมึกสั่น พื้นกระดาษสีน้ำ แคปชั่นแถบเหลืองด้านบน)`;
+const OLD_STYLE = `ทำคลิปแนว doodle แบบคลิปตัวอย่าง (ตัวละครผอมผมหยิก + หุ่นยนต์ตัวเล็ก เส้นหมึกสั่น พื้นกระดาษสีน้ำ แคปชั่นแถบเหลืองด้านบน)`;
+const DEFAULT_STYLE = `ทำคลิปแนว doodle (เส้นหมึกสั่น พื้นกระดาษสีน้ำ แคปชั่นแถบเหลืองด้านบน) วาดภาพตามเรื่องในบท ไม่ใช้ตัวละครประจำ ภาพโล่ง สะอาดตา ไม่รก`;
 const GENRES = {
   space: { name: 'อวกาศ / วิทยาศาสตร์', write: 'สารคดีวิทยาศาสตร์ตื่นเต้นแต่แม่นยำ ใส่ตัวเลข ปี และชื่อภารกิจจริง', design: 'Prefer space, moon, sky, lab backgrounds; objects earth/moon/sun/planets/galaxy/blackhole/rocket/satellite/telescope/star; fx sparkles or shooting_stars; cams zoom_in, zoom_out for reveals.' },
   mystery: { name: 'ปริศนา / ลึกลับ', write: 'เล่าแบบชวนสงสัย มีจุดหักมุม แยกข้อเท็จจริงกับทฤษฎีให้ชัด บอกตรงๆ ว่าอะไรยังไม่มีหลักฐาน', design: 'Mix room_night, city_night, desert, ocean, space; objects qmark, ufo, alien, book, skull, scale (evidence vs theory), chart; scenes slightly dark (dark 0.15-0.3); fx dust or shooting_stars; cams zoom_in, punch on reveals, trans flash on twists.' },
-  horror: { name: 'สยองขวัญ / ผีไทย', write: 'เล่าแบบเรื่องเล่าขนลุก จังหวะช้าแล้วหักมุม ใช้ภาษาพูดชวนขนลุก ถ้าเป็นเรื่องแต่งให้บอกตอนท้ายว่าเป็นเรื่องเล่าตามความเชื่อ', design: 'Use night_forest, room_night, city_night; dark 0.3-0.5; objects ghost, skull, moon, house, tree, qmark, exclaim; fx rain or embers; cams shake and punch at scary moments, slow zoom_in for suspense; trans flash for jump scares, fade otherwise; man face worry/wow, bot face worry.' },
+  horror: { name: 'สยองขวัญ / ผีไทย', write: 'เล่าแบบเรื่องเล่าขนลุก จังหวะช้าแล้วหักมุม ใช้ภาษาพูดชวนขนลุก ถ้าเป็นเรื่องแต่งให้บอกตอนท้ายว่าเป็นเรื่องเล่าตามความเชื่อ', design: 'Use night_forest, room_night, city_night; dark 0.3-0.5; objects ghost, skull, moon, house, tree, qmark, exclaim; fx rain or embers; cams shake and punch at scary moments, slow zoom_in for suspense; trans flash for jump scares, fade otherwise; people in the story (villager, ghost_lady) with worried faces.' },
   history: { name: 'ประวัติศาสตร์', write: 'เล่าเหตุการณ์ตามลำดับเวลา ใส่ปี ชื่อสถานที่ และผลกระทบ ชัดเจนเข้าใจง่าย', design: 'Use paper, desert, ocean, office, city_night; objects book, ship, house, money, clock, scale, chart; big text for years; fx dust; cams pan_left/pan_right through time, trans wipe between eras.' },
-  story: { name: 'เรื่องเล่า (ตาเล่าให้ฟัง)', write: 'เล่าแบบผู้เฒ่าเล่าให้หลานฟัง อบอุ่น มีบทพูดของตัวละคร ภาษาพูดเป็นกันเอง', design: 'Warm settings: room_night, forest, night_forest, house; man is the storyteller often sitting still with chin/wave poses, bot listens; objects house, tree, moon, heart, book, lightbulb; fx sparkles; gentle cams zoom_in, trans fade.' },
-  facts: { name: 'รู้หรือไม่ / ความรู้รอบตัว', write: 'จังหวะเร็ว สนุก ข้อเท็จจริงน่าทึ่งทีละข้อ ภาษาง่าย มีมุกเล็กน้อย', design: 'Bright: room_day, office, lab, sky; many labels and big numbers; objects lightbulb, chart_up, chart_down, money, heart, book, qmark, exclaim; fx confetti or sparkles; cams punch and pan, trans cut and wipe; energetic poses, bot hops.' },
+  story: { name: 'เรื่องเล่า (ตาเล่าให้ฟัง)', write: 'เล่าแบบผู้เฒ่าเล่าให้หลานฟัง อบอุ่น มีบทพูดของตัวละคร ภาษาพูดเป็นกันเอง', design: 'Warm settings: room_night, forest, night_forest, house; show the story characters as people (villager, old, kid, woman); objects house, tree, moon, heart, book, lightbulb; fx sparkles; gentle cams zoom_in, trans fade.' },
+  facts: { name: 'รู้หรือไม่ / ความรู้รอบตัว', write: 'จังหวะเร็ว สนุก ข้อเท็จจริงน่าทึ่งทีละข้อ ภาษาง่าย มีมุกเล็กน้อย', design: 'Bright: room_day, office, lab, sky; big numbers and a few short labels; objects lightbulb, chart_up, chart_down, money, heart, book, qmark, exclaim; fx confetti or sparkles; cams punch and pan, trans cut and wipe.' },
   nature: { name: 'ธรรมชาติ / สัตว์ / โลก', write: 'สารคดีธรรมชาติ บรรยายภาพชัด ใส่ข้อมูลน่าทึ่งที่ตรวจสอบได้', design: 'Use forest, ocean, desert, sky, night_forest; objects tree, earth, sun, moon, ship, heart; fx bubbles (ocean), dust (desert), rain, snow; cams pan_left/pan_right and zoom_out reveals.' },
   money: { name: 'ธุรกิจ / การเงิน', write: 'อธิบายแนวคิดการเงินหรือธุรกิจให้เข้าใจง่าย มีตัวอย่างตัวเลข ไม่ชี้นำการลงทุน', design: 'Use office, city_night, room_day; objects money, chart_up, chart_down, scale, house, car, lightbulb; big numbers; fx confetti for wins; cams punch on numbers.' },
 };
 { const g = $('genre'); g.innerHTML = Object.entries(GENRES).map(([k, v]) => `<option value="${k}">แนว: ${esc(v.name)}</option>`).join(''); try { const v = localStorage.getItem('dcs_genre'); if (v && GENRES[v]) g.value = v; } catch (e) { } g.addEventListener('change', () => { try { localStorage.setItem('dcs_genre', g.value); } catch (e) { } }); }
-{ const sp = $('stylePrompt'); let v = ''; try { v = localStorage.getItem('dcs_style') || ''; } catch (e) { } sp.value = v || DEFAULT_STYLE; sp.addEventListener('input', () => { try { localStorage.setItem('dcs_style', sp.value); } catch (e) { } }); $('bStyleReset').addEventListener('click', () => { sp.value = DEFAULT_STYLE; try { localStorage.removeItem('dcs_style'); } catch (e) { } }); }
+{ const sp = $('stylePrompt'); let v = ''; try { v = localStorage.getItem('dcs_style') || ''; if (v.trim() === OLD_STYLE) { v = ''; localStorage.removeItem('dcs_style'); } } catch (e) { } sp.value = v || DEFAULT_STYLE; sp.addEventListener('input', () => { try { localStorage.setItem('dcs_style', sp.value); } catch (e) { } }); $('bStyleReset').addEventListener('click', () => { sp.value = DEFAULT_STYLE; try { localStorage.removeItem('dcs_style'); } catch (e) { } }); }
 const genre = () => GENRES[$('genre').value] || GENRES.space;
 
 /* ================= write script + ElevenLabs voice ================= */
@@ -1225,7 +1223,7 @@ $('bAuto').addEventListener('click', () => { unlockAudio(); doAuto(); });
 /* ================= idle preview ================= */
 document.fonts.load('700 40px Mali').then(() => {
   if (S.real) return; S.dur = S.dur || 10; S.caps = [{ a: 0, b: 99, s: 'ตัวอย่างสไตล์ doodle ของคลิป' }];
-  S.plan = { warnings: [], scenes: [{ start: 0, end: 99, bg: 'room_night', items: [{ t: 'man', x: .26, pose: 'point', face: 'happy', talk: true }, { t: 'bot', x: .78, face: 'happy', arms: 'wave' }, { t: 'obj', kind: 'earth', x: .62, y: .4, size: .9, move: 'float' }, { t: 'label', text: 'ใส่เสียง + สคริปต์ แล้วเริ่มเลย', x: .5, y: .6, color: 'yellow' }] }] };
+  S.plan = { warnings: [], scenes: [{ start: 0, end: 99, bg: 'room_night', items: [{ t: 'obj', kind: 'earth', x: .5, y: .42, size: 1.1, move: 'float' }, { t: 'obj', kind: 'spaceship', x: .5, y: .3, size: .7, move: 'cross' }, { t: 'label', text: 'ใส่หัวข้อ แล้วกดทำออโต้', x: .5, y: .66, color: 'yellow' }] }] };
   let raf; const idle = () => { if (S.real) return; S.t = (performance.now() / 1000) % 10; pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, S.t); raf = requestAnimationFrame(idle); };
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) idle(); else { pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, 1); }
   S._idle = true;
