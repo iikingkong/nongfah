@@ -74,6 +74,7 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <textarea id="topic" style="min-height:80px" placeholder="หัวข้อหรือไอเดียของคลิป เช่น ดาวที่ฝนตกเป็นแก้ว HD 189733b"></textarea>
 <div class="row" style="margin-top:8px">
 <select id="genre"></select>
+<select id="cstyle" title="แนวตัวละคร"></select>
 <select id="slen"><option value="170" selected>บทยาว ~2:50</option><option value="120">~2:00</option><option value="60">~1:00</option></select>
 <select id="swriter"><option value="gpt" selected>เขียนบทด้วย GPT</option><option value="claude">เขียนบทด้วย Claude</option></select>
 <button class="btn go" id="bAuto">⚡ ทำคลิปอัตโนมัติ</button>
@@ -305,50 +306,71 @@ function curly(c, hx, hy, r) {
   c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = Math.max(1.5, r / 20);
   bl.slice(0, 26).filter((_, i) => i % 2 === 0).forEach(([x, y, b]) => { c.beginPath(); c.arc(x, y, b * .45, 0, 5); c.stroke(); });
 }
+const CSTYLES = {
+  doodle: { name: 'เส้นหมึกผอม (doodle)', leg: 1, torso: 1, head: 1, arm: 1, lw: 1, body: 'suit' },
+  chibi: { name: 'ชิบิ หัวโต น่ารัก', leg: .55, torso: .7, head: 1.75, arm: .7, lw: 1.3, body: 'suit', eye: 1.9, blush: true },
+  stick: { name: 'ก้างปลา (stick figure)', leg: 1.05, torso: 1, head: 1.05, arm: 1, lw: 1.5, body: 'line' },
+  bean: { name: 'ตัวกลมป้อม (bean)', leg: .45, torso: 1.05, head: 1, arm: .75, lw: 1.2, body: 'bean', eye: 1.3 },
+  shadow: { name: 'เงาดำ (silhouette)', leg: 1, torso: 1, head: 1, arm: 1, lw: 1, body: 'suit', sil: true },
+  comic: { name: 'การ์ตูนตัวหนา สีสด', leg: .85, torso: 1, head: 1.3, arm: .9, lw: 2, body: 'suit', eye: 1.5, bright: true },
+};
+let CSTYLE = 'doodle'; try { CSTYLE = localStorage.getItem('dcs_cstyle') || 'doodle'; } catch (e) { }
+const BRIGHT = ['#ff5d5d', '#3fa7ff', '#ffc93c', '#4cd28a', '#b678ff', '#ff8fc7'];
 function man(c, x, y, h, T, o = {}) {
-  const arms = o.arms || ['down', 'down'], face = o.face || 'calm', look = o.look || 0, walk = o.walk || 0, flip = o.flip, tie = o.tie || TERRA;
-  h *= 1.3; const u = h / 100, L = u / 4.4;
+  const ST = CSTYLES[o.style || CSTYLE] || CSTYLES.doodle;
+  const arms = o.arms || ['down', 'down'], face = o.face || 'calm', look = o.look || 0, walk = o.walk || 0, flip = o.flip;
+  h *= 1.3; const u = h / 100, L = u / 4.4 * ST.lw, fu = u * ST.head, au = u * ST.arm;
+  const sil = ST.sil, SK = sil ? INK : '#faf7f2';
+  let suit = o.suit || NAVY; if (sil) suit = INK; else if (ST.bright && o.vi != null) suit = BRIGHT[o.vi % BRIGHT.length];
+  const tie = sil ? 'none' : (o.tie || TERRA), hcol = sil ? INK : (o.hairCol || INK);
   c.save(); if (flip) { c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); }
-  const bob = walk ? Math.sin(T * 7) * u * .8 : Math.sin(T * 2.2 + x) * u * .7, hip = y - 44 * u + bob, sh = hip - 34 * u;
+  if (sil) { c.shadowColor = 'rgba(0,0,0,.0)'; }
+  const bob = walk ? Math.sin(T * 7) * u * .8 : Math.sin(T * 2.2 + x) * u * .7, hip = y - 44 * u * ST.leg + bob, sh = hip - 34 * u * ST.torso;
   for (const [sg, sd] of [[-1, 1], [1, 2]]) {
-    const sw = Math.sin(T * 7 + (sg < 0 ? 0 : Math.PI)) * 10 * u * walk, fx = x + sg * 6 * u + sw;
-    stroke(c, [[x + sg * 4 * u, hip], [x + sg * 5 * u + sw * .5, hip + 22 * u], [fx, y]], 1200 + sd, 6.5 * L);
+    const sw = Math.sin(T * 7 + (sg < 0 ? 0 : Math.PI)) * 10 * u * walk * ST.leg, fx = x + sg * 6 * u + sw;
+    stroke(c, [[x + sg * 4 * u, hip], [x + sg * 5 * u + sw * .5, hip + 22 * u * ST.leg], [fx, y]], 1200 + sd, 6.5 * L);
     ink(c, ell(fx + 4 * u, y, 7 * u, 3 * u, 10), 1210 + sd, 0, INK);
   }
-  const suit = o.suit || NAVY;
-  if (o.skirt) ink(c, [[x - 13 * u, sh], [x + 13 * u, sh], [x + 17 * u, hip + 12 * u], [x - 17 * u, hip + 12 * u]], 1220, 5 * L, suit);
+  if (ST.body === 'line') stroke(c, [[x, sh - 2 * u], [x, hip + 2 * u]], 1220, 6.5 * L);
+  else if (ST.body === 'bean') ink(c, ell(x, (sh + hip) / 2 + 3 * u, 17 * u, (hip - sh) / 2 + 9 * u, 22), 1220, 5 * L, suit);
+  else if (o.skirt) ink(c, [[x - 13 * u, sh], [x + 13 * u, sh], [x + 17 * u, hip + 12 * u], [x - 17 * u, hip + 12 * u]], 1220, 5 * L, suit);
   else ink(c, [[x - 13 * u, sh], [x + 13 * u, sh], [x + 10 * u, hip + 4 * u], [x - 10 * u, hip + 4 * u]], 1220, 5 * L, suit);
-  if (o.coat) { stroke(c, [[x, sh + 2 * u], [x, hip + 2 * u]], 1224, 2 * L); }
-  if (tie !== 'none') { ink(c, [[x - 5 * u, sh], [x + 5 * u, sh], [x, sh + 12 * u]], 1221, 2.6 * L, '#f5f2eb');
-  ink(c, [[x - 2 * u, sh + 3 * u], [x + 2 * u, sh + 3 * u], [x + 2.6 * u, sh + 16 * u], [x, sh + 19 * u], [x - 2.6 * u, sh + 16 * u]], 1222, 2 * L, tie); }
+  if (ST.body === 'suit') {
+    if (o.coat) stroke(c, [[x, sh + 2 * u], [x, hip + 2 * u]], 1224, 2 * L);
+    if (tie !== 'none') { ink(c, [[x - 5 * u, sh], [x + 5 * u, sh], [x, sh + 12 * u]], 1221, 2.6 * L, '#f5f2eb');
+      ink(c, [[x - 2 * u, sh + 3 * u], [x + 2 * u, sh + 3 * u], [x + 2.6 * u, sh + 16 * u], [x, sh + 19 * u], [x - 2.6 * u, sh + 16 * u]], 1222, 2 * L, tie); }
+  }
+  const aw = ST.body === 'line' ? 1 : ST.body === 'bean' ? 15 : 11;
   for (const [sd, pose, k] of [[-1, arms[0], 1], [1, arms[1], 2]]) {
-    let p = armPts(x + sd * 11 * u, sh + 2 * u, pose, u, sd, T);
-    if (o.armsFrom && o.blend < 1) { const q = armPts(x + sd * 11 * u, sh + 2 * u, o.armsFrom[k - 1], u, sd, T), b = ease(o.blend); p = p.map((pt, i) => [lerp(q[i][0], pt[0], b), lerp(q[i][1], pt[1], b)]); }
-    if (walk && pose === 'down') { const sw = Math.sin(T * 7 + (sd < 0 ? Math.PI : 0)) * 6 * u; p = p.map((pt, i) => i ? [pt[0] + sw * i / 2, pt[1]] : pt); }
+    let p = armPts(x + sd * aw * u, sh + 2 * u, pose, au, sd, T);
+    if (o.armsFrom && o.blend < 1) { const q = armPts(x + sd * aw * u, sh + 2 * u, o.armsFrom[k - 1], au, sd, T), b = ease(o.blend); p = p.map((pt, i) => [lerp(q[i][0], pt[0], b), lerp(q[i][1], pt[1], b)]); }
+    if (walk && pose === 'down') { const sw = Math.sin(T * 7 + (sd < 0 ? Math.PI : 0)) * 6 * au; p = p.map((pt, i) => i ? [pt[0] + sw * i / 2, pt[1]] : pt); }
     stroke(c, p, 1230 + k, 5.5 * L); const e = p[p.length - 1]; ink(c, ell(e[0], e[1], 3.2 * u, 2.7 * u, 10), 1240 + k, 0, INK);
   }
   stroke(c, [[x, sh], [x, sh - 4 * u]], 1250, 5 * L);
-  const hx = x + look * 2 * u, hy = sh - 13 * u, hr = 10.5 * u;
-  const hair = o.hair || 'curly', hcol = o.hairCol || INK;
+  const hr = 10.5 * fu, hx = x + look * 2 * u, hy = sh - 2.5 * u - hr;
+  const hair = o.hair || 'curly';
   if (hair === 'curly') curly(c, hx, hy, hr);
   else if (hair === 'long') ink(c, [[hx - hr * 1.1, hy + hr * 1.9], [hx - hr * 1.15, hy - hr * .4], [hx - hr * .6, hy - hr * 1.2], [hx + hr * .6, hy - hr * 1.2], [hx + hr * 1.15, hy - hr * .4], [hx + hr * 1.1, hy + hr * 1.9]], 1252, 3, hcol);
   else if (hair === 'bun') { ink(c, ell(hx, hy - hr * 1.15, hr * .45, hr * .4, 14), 1253, 3, hcol); ink(c, ell(hx, hy - hr * .35, hr * 1.02, hr * .85, 18, Math.PI, Math.PI * 2).concat([[hx + hr, hy - hr * .3]]), 1254, 3, hcol); }
-  if (o.helmet) { glow(c, hx, hy, hr * 2, 'rgba(200,230,255,1)', .25); ink(c, ell(hx, hy, hr * 1.55, hr * 1.5, 24), 1255, 5 * L, '#eef3f8'); }
-  ink(c, ell(hx, hy, hr * .92, hr, 20), 1251, 4.6 * L, '#faf7f2');
+  if (o.helmet) { if (!sil) glow(c, hx, hy, hr * 2, 'rgba(200,230,255,1)', .25); ink(c, ell(hx, hy, hr * 1.55, hr * 1.5, 24), 1255, 5 * L, sil ? INK : '#eef3f8'); }
+  ink(c, ell(hx, hy, hr * .92, hr, 20), 1251, 4.6 * L, SK);
   if (hair === 'short') ink(c, ell(hx, hy - hr * .25, hr * .98, hr * .8, 18, Math.PI * 1.02, Math.PI * 1.98).concat([[hx + hr * .9, hy - hr * .2], [hx - hr * .9, hy - hr * .2]]), 1256, 3, hcol);
   else if (hair === 'long' || hair === 'bun') ink(c, ell(hx, hy - hr * .3, hr * .98, hr * .75, 18, Math.PI * 1.02, Math.PI * 1.98).concat([[hx + hr * .92, hy - hr * .1], [hx - hr * .92, hy - hr * .1]]), 1257, 3, hcol);
-  else if (hair === 'old') { ink(c, ell(hx - hr * .85, hy - hr * .2, hr * .3, hr * .45, 10), 1258, 3, '#e8e8e8'); ink(c, ell(hx + hr * .85, hy - hr * .2, hr * .3, hr * .45, 10), 1259, 3, '#e8e8e8'); }
-  if (o.cap) ink(c, ell(hx, hy - hr * .45, hr * 1.02, hr * .7, 16, Math.PI, Math.PI * 2).concat([[hx + hr * 1.6, hy - hr * .45]]), 1258, 3, o.cap);
-  const gx = hx + look * 2 * u;
-  if (o.glasses !== false) { for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4.4 * u, hy - u, 3.6 * u, 3.2 * u, 12), 1260 + sg, 2.6 * L, '#fff');
-  stroke(c, [[gx - u, hy - 1.4 * u], [gx + u, hy - 1.4 * u]], 1263, 2.2 * L); }
-  const blink = ((T + x * .013) % 3.3) < .13;
-  for (const sg of [-1, 1]) { const ex = gx + sg * 4.4 * u + look * 1.2 * u; if (face === 'sleep' || blink) stroke(c, [[ex - 1.6 * u, hy - .6 * u], [ex + 1.6 * u, hy - .6 * u]], 1264 + sg, 2 * L); else { const s = face === 'wow' ? 1.1 : 1.5; ink(c, ell(ex, hy - u, s * u, s * u, 8), 1266 + sg, 0, INK); } }
-  const my = hy + 5.6 * u, talking = o.talk && Math.sin(T * 14) > 0;
-  if (face === 'wow') ink(c, ell(gx, my, 1.8 * u, 2.2 * u, 10), 1270, 2 * L, INK);
-  else if (face === 'happy' || talking) ink(c, ell(gx, my - .4 * u, 2.8 * u, 1.9 * u, 10, 0, Math.PI), 1271, 2 * L, INK);
-  else if (face === 'worry') stroke(c, ell(gx, my + 1.6 * u, 2.6 * u, 1.4 * u, 8, Math.PI * 1.1, Math.PI * 1.9), 1272, 2.2 * L);
-  else stroke(c, ell(gx, my - .8 * u, 2.6 * u, 1.2 * u, 8, Math.PI * .1, Math.PI * .9), 1273, 2.2 * L);
+  else if (hair === 'old') { ink(c, ell(hx - hr * .85, hy - hr * .2, hr * .3, hr * .45, 10), 1258, 3, sil ? INK : '#e8e8e8'); ink(c, ell(hx + hr * .85, hy - hr * .2, hr * .3, hr * .45, 10), 1259, 3, sil ? INK : '#e8e8e8'); }
+  if (o.cap) ink(c, ell(hx, hy - hr * .45, hr * 1.02, hr * .7, 16, Math.PI, Math.PI * 2).concat([[hx + hr * 1.6, hy - hr * .45]]), 1258, 3, sil ? INK : o.cap);
+  const gx = hx + look * 2 * fu, ey = hy + .5 * fu;
+  if (sil) { const blink = ((T + x * .013) % 3.3) < .13; if (!blink) for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4 * fu, ey - fu, 1.4 * fu, 1.4 * fu, 8), 1266 + sg, 0, '#fff', '#fff'); c.restore(); return; }
+  if (o.glasses !== false) { for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4.4 * fu, ey - fu, 3.6 * fu, 3.2 * fu, 12), 1260 + sg, 2.6 * L, '#fff');
+    stroke(c, [[gx - fu, ey - 1.4 * fu], [gx + fu, ey - 1.4 * fu]], 1263, 2.2 * L); }
+  const blink = ((T + x * .013) % 3.3) < .13, es = ST.eye || 1;
+  for (const sg of [-1, 1]) { const ex = gx + sg * 4.4 * fu + look * 1.2 * fu; if (face === 'sleep' || blink) stroke(c, [[ex - 1.6 * fu, ey - .6 * fu], [ex + 1.6 * fu, ey - .6 * fu]], 1264 + sg, 2 * L); else { const r = (face === 'wow' ? 1.1 : 1.5) * es; ink(c, ell(ex, ey - fu, r * fu, r * fu * (es > 1.4 ? 1.2 : 1), 8), 1266 + sg, 0, INK); if (es > 1.4) ink(c, ell(ex + .5 * fu, ey - 1.6 * fu, .55 * fu, .55 * fu, 6), 1268 + sg, 0, '#fff', '#fff'); } }
+  if (ST.blush) for (const sg of [-1, 1]) { ink(c, ell(gx + sg * 6.6 * fu, ey + 2.6 * fu, 2 * fu, 1.1 * fu, 8), 1269 + sg, 0, '#ff8f8f', INK, .4); }
+  const my = ey + 5.6 * fu, talking = o.talk && Math.sin(T * 14) > 0;
+  if (face === 'wow') ink(c, ell(gx, my, 1.8 * fu, 2.2 * fu, 10), 1270, 2 * L, INK);
+  else if (face === 'happy' || talking) ink(c, ell(gx, my - .4 * fu, 2.8 * fu, 1.9 * fu, 10, 0, Math.PI), 1271, 2 * L, INK);
+  else if (face === 'worry') stroke(c, ell(gx, my + 1.6 * fu, 2.6 * fu, 1.4 * fu, 8, Math.PI * 1.1, Math.PI * 1.9), 1272, 2.2 * L);
+  else stroke(c, ell(gx, my - .8 * fu, 2.6 * fu, 1.2 * fu, 8, Math.PI * .1, Math.PI * .9), 1273, 2.2 * L);
   c.restore();
 }
 const PEOPLE = {
@@ -364,7 +386,7 @@ const PEOPLE = {
   villager: { hair: 'bun', suit: '#8a5a3c', tie: 'none', glasses: false, hairCol: '#2b211b' },
   ghost_lady: { hair: 'long', suit: '#e9eef2', tie: 'none', glasses: false, skirt: true, hairCol: '#111' },
 };
-function crowd(c, x, y, n, T) { for (let i = 0; i < n; i++) { const k = PEOPLE[['man', 'woman', 'old', 'kid', 'worker'][i % 5]], dx = (i - (n - 1) / 2) * 120; man(c, x + dx, y - (i % 2) * 30, 300 * (k.scale || 1), T + i, { ...k, arms: ['down', i % 3 === 0 ? 'up' : 'down'], face: i % 2 ? 'wow' : 'calm', look: Math.sin(T + i) * .5 }); } }
+function crowd(c, x, y, n, T) { for (let i = 0; i < n; i++) { const k = PEOPLE[['man', 'woman', 'old', 'kid', 'worker'][i % 5]], dx = (i - (n - 1) / 2) * 120; man(c, x + dx, y - (i % 2) * 30, 300 * (k.scale || 1), T + i, { ...k, vi: i, arms: ['down', i % 3 === 0 ? 'up' : 'down'], face: i % 2 ? 'wow' : 'calm', look: Math.sin(T + i) * .5 }); } }
 function bot(c, x, y, s, T, o = {}) {
   const face = o.face || 'happy', arms = o.arms || ['down', 'down'], look = o.look || 0, bulb = o.bulb ?? 1;
   s *= 1.35; c.save(); c.translate(x, y - Math.abs(Math.sin(T * 6)) * 30 * (o.hop ? 1 : 0) - Math.abs(Math.sin(T * 2.6 + x)) * 6); c.rotate(Math.sin(T * 1.7 + x) * .035); c.scale(o.flip ? -s : s, s);
@@ -587,7 +609,7 @@ function drawFrame(c, T) {
       const lt = Math.max(0, T - at - (walking ? 0 : 0)), per = 2.6, idx = Math.floor(lt / per), fr = (lt % per) / .35;
       const pA = list[idx % list.length], pB = list[(idx + list.length - 1) % list.length];
       const look = walking ? .9 * dir : (o.look ?? (tx > W0 / 2 ? -.6 : .6)) + Math.sin(T * .6 + tx) * .15;
-      man(c, x, o.y ? o.y * H0 : fy, (o.size ? 480 * o.size : 480) * (pk.scale || 1), T, { ...pk, arms: walking ? ['down', 'down'] : [o.left || 'down', pA], armsFrom: idx > 0 && !walking ? [o.left || 'down', pB] : null, blend: fr, face: o.face, talk: o.talk !== false && !walking, look, flip: walking ? dir < 0 : o.flip, walk: walking });
+      man(c, x, o.y ? o.y * H0 : fy, (o.size ? 480 * o.size : 480) * (pk.scale || 1), T, { ...pk, vi: Math.round((o.x ?? .5) * 7) + (o.kind || '').length, arms: walking ? ['down', 'down'] : [o.left || 'down', pA], armsFrom: idx > 0 && !walking ? [o.left || 'down', pB] : null, blend: fr, face: o.face, talk: o.talk !== false && !walking, look, flip: walking ? dir < 0 : o.flip, walk: walking });
     } else {
       const a = o.arms || 'down', lt = T - at, wave = !walking && (Math.floor(lt / 3.1) % 3 === 2);
       bot(c, x, o.y ? o.y * H0 : fy + 20, (o.size || 1) * .7, T, { face: o.face, arms: wave ? ['down', 'wave'] : [a === 'wave' ? 'down' : a, a], hop: o.hop || walking, look: walking ? dir : (o.look ?? ((tx > W0 / 2 ? -.4 : .4) + Math.sin(T * .8 + tx) * .4)) });
@@ -739,7 +761,7 @@ async function planClaude() {
   const capList = S.caps.map(c => `[${c.a.toFixed(1)}-${c.b.toFixed(1)}] ${c.s}`).join('\n');
   const userPrompt = $('stylePrompt').value.trim() || DEFAULT_STYLE;
   const src = S.align ? 'ElevenLabs voice (timings measured per character, exact)' : 'uploaded MP3 (timings aligned to pauses in the audio)';
-  const prompt = `คำสั่งจากผู้ใช้ (ทำตามนี้เป็นหลัก):\n${userPrompt}\n\nYou are making this clip: a 9:16 Thai short in the hand-drawn doodle style above (thin curly-haired man host + small robot, wobbly ink lines, watercolor paper, yellow caption bar on top — the caption bar is drawn automatically from the subtitles below). You are the director and the editor.\nGenre: ${genre().name}. Genre direction: ${genre().design}\n\nTHE AUDIO FILE: ${src}, total length DURATION=${S.dur.toFixed(2)} seconds. Its narration, line by line with start-end seconds:\n${capList}\n\n${SCHEMA_DOC}`;
+  const prompt = `คำสั่งจากผู้ใช้ (ทำตามนี้เป็นหลัก):\n${userPrompt}\n\nYou are making this clip: a 9:16 Thai short in the hand-drawn doodle style above (no host characters; wobbly ink lines, watercolor paper, yellow caption bar on top — the caption bar is drawn automatically from the subtitles below). You are the director and the editor.\nGenre: ${genre().name}. Genre direction: ${genre().design}\n\nTHE AUDIO FILE: ${src}, total length DURATION=${S.dur.toFixed(2)} seconds. Its narration, line by line with start-end seconds:\n${capList}\n\n${SCHEMA_DOC}`;
   $('pStat').textContent = engine() + ' กำลังออกแบบฉากและตัดต่อ…';
   return await llm(prompt, true, 'complex');
 }
@@ -869,6 +891,7 @@ const GENRES = {
   money: { name: 'ธุรกิจ / การเงิน', write: 'อธิบายแนวคิดการเงินหรือธุรกิจให้เข้าใจง่าย มีตัวอย่างตัวเลข ไม่ชี้นำการลงทุน', design: 'Use office, city_night, room_day; objects money, chart_up, chart_down, scale, house, car, lightbulb; big numbers; fx confetti for wins; cams punch on numbers.' },
 };
 { const g = $('genre'); g.innerHTML = Object.entries(GENRES).map(([k, v]) => `<option value="${k}">แนว: ${esc(v.name)}</option>`).join(''); try { const v = localStorage.getItem('dcs_genre'); if (v && GENRES[v]) g.value = v; } catch (e) { } g.addEventListener('change', () => { try { localStorage.setItem('dcs_genre', g.value); } catch (e) { } }); }
+{ const cs = $('cstyle'); cs.innerHTML = Object.entries(CSTYLES).map(([k, v]) => `<option value="${k}">🧍 ${v.name}</option>`).join(''); cs.value = CSTYLES[CSTYLE] ? CSTYLE : 'doodle'; cs.addEventListener('change', () => { CSTYLE = cs.value; try { localStorage.setItem('dcs_cstyle', CSTYLE); } catch (e) { } if (S.real) draw(); else { pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, S.t || 1.3); } }); }
 { const sp = $('stylePrompt'); let v = ''; try { v = localStorage.getItem('dcs_style') || ''; if (v.trim() === OLD_STYLE) { v = ''; localStorage.removeItem('dcs_style'); } } catch (e) { } sp.value = v || DEFAULT_STYLE; sp.addEventListener('input', () => { try { localStorage.setItem('dcs_style', sp.value); } catch (e) { } }); $('bStyleReset').addEventListener('click', () => { sp.value = DEFAULT_STYLE; try { localStorage.removeItem('dcs_style'); } catch (e) { } }); }
 const genre = () => GENRES[$('genre').value] || GENRES.space;
 
@@ -1223,7 +1246,7 @@ $('bAuto').addEventListener('click', () => { unlockAudio(); doAuto(); });
 /* ================= idle preview ================= */
 document.fonts.load('700 40px Mali').then(() => {
   if (S.real) return; S.dur = S.dur || 10; S.caps = [{ a: 0, b: 99, s: 'ตัวอย่างสไตล์ doodle ของคลิป' }];
-  S.plan = { warnings: [], scenes: [{ start: 0, end: 99, bg: 'room_night', items: [{ t: 'obj', kind: 'earth', x: .5, y: .42, size: 1.1, move: 'float' }, { t: 'obj', kind: 'spaceship', x: .5, y: .3, size: .7, move: 'cross' }, { t: 'label', text: 'ใส่หัวข้อ แล้วกดทำออโต้', x: .5, y: .66, color: 'yellow' }] }] };
+  S.plan = { warnings: [], scenes: [{ start: 0, end: 99, bg: 'room_night', items: [{ t: 'obj', kind: 'earth', x: .62, y: .3, size: .8, move: 'float' }, { t: 'obj', kind: 'spaceship', x: .5, y: .22, size: .55, move: 'cross' }, { t: 'label', text: 'เลือกแนวตัวละครได้ที่ปุ่ม 🧍', x: .5, y: .43, color: 'yellow' }, { t: 'person', kind: 'astronaut', x: .24, poses: ['point', 'wave'], talk: true }, { t: 'person', kind: 'woman', x: .52, poses: ['down', 'up'], face: 'happy' }, { t: 'person', kind: 'kid', x: .78, poses: ['wave'], face: 'wow' }] }] };
   let raf; const idle = () => { if (S.real) return; S.t = (performance.now() / 1000) % 10; pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, S.t); raf = requestAnimationFrame(idle); };
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) idle(); else { pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, 1); }
   S._idle = true;
