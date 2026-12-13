@@ -315,9 +315,12 @@ function man(c, x, y, h, T, o = {}) {
     stroke(c, [[x + sg * 4 * u, hip], [x + sg * 5 * u + sw * .5, hip + 22 * u], [fx, y]], 1200 + sd, 6.5 * L);
     ink(c, ell(fx + 4 * u, y, 7 * u, 3 * u, 10), 1210 + sd, 0, INK);
   }
-  ink(c, [[x - 13 * u, sh], [x + 13 * u, sh], [x + 10 * u, hip + 4 * u], [x - 10 * u, hip + 4 * u]], 1220, 5 * L, NAVY);
-  ink(c, [[x - 5 * u, sh], [x + 5 * u, sh], [x, sh + 12 * u]], 1221, 2.6 * L, '#f5f2eb');
-  ink(c, [[x - 2 * u, sh + 3 * u], [x + 2 * u, sh + 3 * u], [x + 2.6 * u, sh + 16 * u], [x, sh + 19 * u], [x - 2.6 * u, sh + 16 * u]], 1222, 2 * L, tie);
+  const suit = o.suit || NAVY;
+  if (o.skirt) ink(c, [[x - 13 * u, sh], [x + 13 * u, sh], [x + 17 * u, hip + 12 * u], [x - 17 * u, hip + 12 * u]], 1220, 5 * L, suit);
+  else ink(c, [[x - 13 * u, sh], [x + 13 * u, sh], [x + 10 * u, hip + 4 * u], [x - 10 * u, hip + 4 * u]], 1220, 5 * L, suit);
+  if (o.coat) { stroke(c, [[x, sh + 2 * u], [x, hip + 2 * u]], 1224, 2 * L); }
+  if (tie !== 'none') { ink(c, [[x - 5 * u, sh], [x + 5 * u, sh], [x, sh + 12 * u]], 1221, 2.6 * L, '#f5f2eb');
+  ink(c, [[x - 2 * u, sh + 3 * u], [x + 2 * u, sh + 3 * u], [x + 2.6 * u, sh + 16 * u], [x, sh + 19 * u], [x - 2.6 * u, sh + 16 * u]], 1222, 2 * L, tie); }
   for (const [sd, pose, k] of [[-1, arms[0], 1], [1, arms[1], 2]]) {
     let p = armPts(x + sd * 11 * u, sh + 2 * u, pose, u, sd, T);
     if (o.armsFrom && o.blend < 1) { const q = armPts(x + sd * 11 * u, sh + 2 * u, o.armsFrom[k - 1], u, sd, T), b = ease(o.blend); p = p.map((pt, i) => [lerp(q[i][0], pt[0], b), lerp(q[i][1], pt[1], b)]); }
@@ -326,11 +329,19 @@ function man(c, x, y, h, T, o = {}) {
   }
   stroke(c, [[x, sh], [x, sh - 4 * u]], 1250, 5 * L);
   const hx = x + look * 2 * u, hy = sh - 13 * u, hr = 10.5 * u;
-  curly(c, hx, hy, hr);
+  const hair = o.hair || 'curly', hcol = o.hairCol || INK;
+  if (hair === 'curly') curly(c, hx, hy, hr);
+  else if (hair === 'long') ink(c, [[hx - hr * 1.1, hy + hr * 1.9], [hx - hr * 1.15, hy - hr * .4], [hx - hr * .6, hy - hr * 1.2], [hx + hr * .6, hy - hr * 1.2], [hx + hr * 1.15, hy - hr * .4], [hx + hr * 1.1, hy + hr * 1.9]], 1252, 3, hcol);
+  else if (hair === 'bun') { ink(c, ell(hx, hy - hr * 1.15, hr * .45, hr * .4, 14), 1253, 3, hcol); ink(c, ell(hx, hy - hr * .35, hr * 1.02, hr * .85, 18, Math.PI, Math.PI * 2).concat([[hx + hr, hy - hr * .3]]), 1254, 3, hcol); }
+  if (o.helmet) { glow(c, hx, hy, hr * 2, 'rgba(200,230,255,1)', .25); ink(c, ell(hx, hy, hr * 1.55, hr * 1.5, 24), 1255, 5 * L, '#eef3f8'); }
   ink(c, ell(hx, hy, hr * .92, hr, 20), 1251, 4.6 * L, '#faf7f2');
+  if (hair === 'short') ink(c, ell(hx, hy - hr * .25, hr * .98, hr * .8, 18, Math.PI * 1.02, Math.PI * 1.98).concat([[hx + hr * .9, hy - hr * .2], [hx - hr * .9, hy - hr * .2]]), 1256, 3, hcol);
+  else if (hair === 'long' || hair === 'bun') ink(c, ell(hx, hy - hr * .3, hr * .98, hr * .75, 18, Math.PI * 1.02, Math.PI * 1.98).concat([[hx + hr * .92, hy - hr * .1], [hx - hr * .92, hy - hr * .1]]), 1257, 3, hcol);
+  else if (hair === 'old') { ink(c, ell(hx - hr * .85, hy - hr * .2, hr * .3, hr * .45, 10), 1258, 3, '#e8e8e8'); ink(c, ell(hx + hr * .85, hy - hr * .2, hr * .3, hr * .45, 10), 1259, 3, '#e8e8e8'); }
+  if (o.cap) ink(c, ell(hx, hy - hr * .45, hr * 1.02, hr * .7, 16, Math.PI, Math.PI * 2).concat([[hx + hr * 1.6, hy - hr * .45]]), 1258, 3, o.cap);
   const gx = hx + look * 2 * u;
-  for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4.4 * u, hy - u, 3.6 * u, 3.2 * u, 12), 1260 + sg, 2.6 * L, '#fff');
-  stroke(c, [[gx - u, hy - 1.4 * u], [gx + u, hy - 1.4 * u]], 1263, 2.2 * L);
+  if (o.glasses !== false) { for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4.4 * u, hy - u, 3.6 * u, 3.2 * u, 12), 1260 + sg, 2.6 * L, '#fff');
+  stroke(c, [[gx - u, hy - 1.4 * u], [gx + u, hy - 1.4 * u]], 1263, 2.2 * L); }
   const blink = ((T + x * .013) % 3.3) < .13;
   for (const sg of [-1, 1]) { const ex = gx + sg * 4.4 * u + look * 1.2 * u; if (face === 'sleep' || blink) stroke(c, [[ex - 1.6 * u, hy - .6 * u], [ex + 1.6 * u, hy - .6 * u]], 1264 + sg, 2 * L); else { const s = face === 'wow' ? 1.1 : 1.5; ink(c, ell(ex, hy - u, s * u, s * u, 8), 1266 + sg, 0, INK); } }
   const my = hy + 5.6 * u, talking = o.talk && Math.sin(T * 14) > 0;
@@ -340,6 +351,20 @@ function man(c, x, y, h, T, o = {}) {
   else stroke(c, ell(gx, my - .8 * u, 2.6 * u, 1.2 * u, 8, Math.PI * .1, Math.PI * .9), 1273, 2.2 * L);
   c.restore();
 }
+const PEOPLE = {
+  man: { hair: 'short', suit: '#5b7fb3', tie: 'none', glasses: false },
+  woman: { hair: 'long', suit: '#d9735c', tie: 'none', glasses: false, skirt: true, hairCol: '#3a2a22' },
+  kid: { hair: 'short', suit: '#f0c14d', tie: 'none', glasses: false, scale: .7 },
+  old: { hair: 'old', suit: '#8c7b6b', tie: 'none', glasses: true },
+  scientist: { hair: 'short', suit: '#f4f4f0', tie: TEAL, glasses: true, coat: true },
+  soldier: { hair: 'short', suit: '#6b7a4f', tie: 'none', glasses: false, cap: '#56633f' },
+  astronaut: { hair: 'short', suit: '#eef0f2', tie: 'none', glasses: false, helmet: true },
+  worker: { hair: 'short', suit: '#e09a3c', tie: 'none', glasses: false, cap: '#f2c230' },
+  pilot: { hair: 'short', suit: '#4e5f78', tie: 'none', glasses: false, cap: '#33415a' },
+  villager: { hair: 'bun', suit: '#8a5a3c', tie: 'none', glasses: false, hairCol: '#2b211b' },
+  ghost_lady: { hair: 'long', suit: '#e9eef2', tie: 'none', glasses: false, skirt: true, hairCol: '#111' },
+};
+function crowd(c, x, y, n, T) { for (let i = 0; i < n; i++) { const k = PEOPLE[['man', 'woman', 'old', 'kid', 'worker'][i % 5]], dx = (i - (n - 1) / 2) * 120; man(c, x + dx, y - (i % 2) * 30, 300 * (k.scale || 1), T + i, { ...k, arms: ['down', i % 3 === 0 ? 'up' : 'down'], face: i % 2 ? 'wow' : 'calm', look: Math.sin(T + i) * .5 }); } }
 function bot(c, x, y, s, T, o = {}) {
   const face = o.face || 'happy', arms = o.arms || ['down', 'down'], look = o.look || 0, bulb = o.bulb ?? 1;
   s *= 1.35; c.save(); c.translate(x, y - Math.abs(Math.sin(T * 6)) * 30 * (o.hop ? 1 : 0) - Math.abs(Math.sin(T * 2.6 + x)) * 6); c.rotate(Math.sin(T * 1.7 + x) * .035); c.scale(o.flip ? -s : s, s);
@@ -402,6 +427,25 @@ function qmark(c, x, y, s) { const k = Math.sin(BT * 3 + x) * 10; c.save(); c.tr
 function exclam(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); txt(c, '!', 0, 0, 130, TERRA, 8, INK); c.restore(); }
 function moonO(c, x, y, r) { glow(c, x, y, r * 1.4, 'rgba(255,255,230,1)', .25); ink(c, ell(x, y, r, r, 34), 8030, 5, '#dbdbd6'); const q = rng(2); for (let i = 0; i < 7; i++) { const a = q() * 6.3, d = q() * r * .7; ink(c, ell(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (.08 + q() * .1), r * (.08 + q() * .08), 12), 8031 + i, 3, '#b8b8b8'); } }
 function chart(c, x, y, s, up) { ink(c, rect(x - 200 * s, y - 150 * s, 400 * s, 300 * s), 2600, 4, '#faf7ed'); const pts = []; for (let i = 0; i < 8; i++) pts.push([x - 170 * s + i * 48 * s, y + 110 * s - (up ? i : (7 - i)) * 30 * s + Math.sin(i * 2) * 14 * s]); stroke(c, pts, 2601, 6, up ? '#3aa676' : RED); }
+function spaceship(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); for (let f = 0; f < 3; f++) glow(c, -230 - f * 40, 0, 70 - f * 15, 'rgba(120,200,255,1)', .6); ink(c, [[-200, -40], [120, -50], [240, 0], [120, 50], [-200, 40]], 9000, 5, '#c9d1dc'); ink(c, ell(110, -10, 50, 26, 16), 9001, 4, '#7fc8f0'); ink(c, [[-120, -40], [-40, -40], [-150, -130], [-190, -130]], 9002, 4, TERRA); ink(c, [[-120, 40], [-40, 40], [-150, 130], [-190, 130]], 9003, 4, TERRA); stroke(c, [[-150, 0], [60, 0]], 9004, 3, INK, .5); c.restore(); }
+function airplane(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); ink(c, [[-230, -20], [170, -24], [240, 0], [170, 24], [-230, 20], [-250, 0]], 9010, 5, '#eef2f5'); ink(c, [[-40, 0], [40, 0], [-60, 120], [-110, 120]], 9011, 4, '#b8c4d4'); ink(c, [[-200, -18], [-160, -18], [-210, -90], [-240, -90]], 9012, 4, TERRA); for (let i = 0; i < 6; i++) ink(c, ell(-120 + i * 45, -4, 9, 8, 8), 9013 + i, 2, '#7fb8e6'); c.restore(); }
+function pyramid(c, x, y, s) { ink(c, [[x - 260 * s, y], [x, y - 260 * s], [x + 260 * s, y]], 9020, 5, '#e0bd7a'); ink(c, [[x, y - 260 * s], [x + 260 * s, y], [x + 60 * s, y]], 9021, 4, '#c29a5b'); for (let i = 1; i < 5; i++) stroke(c, [[x - 260 * s + i * 52 * s, y - i * 52 * s], [x + 60 * s - i * 12 * s, y - i * 52 * s]], 9022 + i, 2, INK, .4); }
+function castle(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); ink(c, rect(-180, -220, 360, 220), 9030, 5, '#b9b4ad'); for (const tx of [-200, 140]) { ink(c, rect(tx, -330, 60, 330), 9031 + tx, 5, '#a9a39b'); ink(c, [[tx - 10, -330], [tx + 70, -330], [tx + 30, -400]], 9033 + tx, 4, TERRA); } ink(c, [[-40, 0], [-40, -90], [0, -120], [40, -90], [40, 0]], 9036, 4, '#6b4a33'); for (let i = 0; i < 6; i++) ink(c, rect(-170 + i * 60, -250, 34, 30), 9037 + i, 3, '#b9b4ad'); c.restore(); }
+function temple(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); ink(c, rect(-200, -160, 400, 160), 9045, 5, '#f2e3c4'); ink(c, [[-240, -160], [240, -160], [160, -260], [-160, -260]], 9046, 5, TERRA); ink(c, [[-160, -260], [160, -260], [80, -340], [-80, -340]], 9047, 5, '#c9573c'); stroke(c, [[0, -340], [0, -420]], 9048, 5, GOLD); ink(c, rect(-40, -110, 80, 110), 9049, 4, '#6b4a33'); c.restore(); }
+function mountain(c, x, y, s) { ink(c, [[x - 320 * s, y], [x - 80 * s, y - 380 * s], [x + 40 * s, y - 250 * s], [x + 140 * s, y - 320 * s], [x + 340 * s, y]], 9050, 5, '#7d8ca3'); ink(c, [[x - 140 * s, y - 300 * s], [x - 80 * s, y - 380 * s], [x - 20 * s, y - 300 * s], [x - 60 * s, y - 320 * s]], 9051, 3, '#fff'); }
+function volcano(c, x, y, s) { const r = rng(9); for (let i = 0; i < 4; i++) { const ph = (BT * .4 + i / 4) % 1; c.globalAlpha = .5 * (1 - ph); c.fillStyle = '#8a8580'; c.beginPath(); c.arc(x + Math.sin(i + BT) * 30 * s, y - 330 * s - ph * 300 * s, (40 + ph * 80) * s, 0, 7); c.fill(); } c.globalAlpha = 1; ink(c, [[x - 340 * s, y], [x - 70 * s, y - 320 * s], [x + 70 * s, y - 320 * s], [x + 340 * s, y]], 9055, 5, '#6b5547'); ink(c, [[x - 70 * s, y - 320 * s], [x + 70 * s, y - 320 * s], [x + 40 * s, y - 220 * s], [x + 10 * s, y - 280 * s], [x - 30 * s, y - 180 * s], [x - 40 * s, y - 280 * s]], 9056, 3, '#f0702e'); glow(c, x, y - 320 * s, 160 * s, 'rgba(255,120,40,1)', .5); }
+function cave(c, x, y, s) { ink(c, [[x - 320 * s, y], [x - 300 * s, y - 280 * s], [x - 100 * s, y - 400 * s], [x + 150 * s, y - 380 * s], [x + 320 * s, y - 220 * s], [x + 330 * s, y]], 9060, 5, '#8c7b6b'); ink(c, [[x - 170 * s, y], [x - 150 * s, y - 200 * s], [x, y - 260 * s], [x + 150 * s, y - 190 * s], [x + 170 * s, y]], 9061, 4, '#141414'); }
+function dog(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); const w = Math.sin(BT * 12) * .4; ink(c, ell(0, -90, 110, 55, 18), 9070, 5, '#d8a46a'); ink(c, ell(110, -150, 50, 45, 16), 9071, 5, '#d8a46a'); ink(c, ell(85, -185, 18, 30, 10), 9072, 4, '#8a5a3c'); ink(c, ell(150, -150, 6, 6, 6), 9073, 0, INK); ink(c, ell(160, -135, 9, 7, 8), 9074, 0, INK); for (const lx of [-70, -30, 40, 80]) stroke(c, [[lx, -50], [lx + Math.sin(BT * 8 + lx) * 6, 0]], 9075 + lx, 8); stroke(c, [[-105, -110], [-150, -150 - w * 30]], 9080, 7); c.restore(); }
+function cat(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); ink(c, ell(0, -80, 90, 50, 18), 9085, 5, '#7d7d86'); ink(c, ell(90, -140, 45, 42, 16), 9086, 5, '#7d7d86'); for (const ex of [70, 112]) ink(c, [[ex - 14, -170], [ex, -200], [ex + 14, -172]], 9087 + ex, 3, '#7d7d86'); ink(c, ell(80, -145, 5, 8, 6), 9090, 0, '#c8e64d'); ink(c, ell(104, -145, 5, 8, 6), 9091, 0, '#c8e64d'); stroke(c, [[-85, -90], [-150, -120 + Math.sin(BT * 3) * 30], [-140, -180]], 9092, 7); for (const lx of [-50, 50]) stroke(c, [[lx, -40], [lx, 0]], 9093 + lx, 8); c.restore(); }
+function bird(c, x, y, s) { const f = Math.sin(BT * 10) * 30 * s; stroke(c, [[x - 50 * s, y - f], [x, y], [x + 50 * s, y - f]], 9100, 6); }
+function fish(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); ink(c, [[-90, 0], [-40, -40], [40, -40], [90, 0], [40, 40], [-40, 40]], 9105, 4, '#f09a4d'); ink(c, [[-90, 0], [-150, -40 + Math.sin(BT * 8) * 10], [-150, 40 + Math.sin(BT * 8) * 10]], 9106, 4, '#f09a4d'); ink(c, ell(50, -10, 8, 8, 8), 9107, 0, INK); c.restore(); }
+function whale(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); ink(c, [[-260, 0], [-120, -120], [160, -110], [280, -20], [200, 60], [-180, 50]], 9110, 5, '#4f78a8'); ink(c, [[-260, 0], [-360, -80 + Math.sin(BT * 2) * 20], [-330, 40]], 9111, 4, '#4f78a8'); ink(c, ell(180, -40, 10, 10, 8), 9112, 0, INK); stroke(c, [[120, 20], [240, 10]], 9113, 3); c.restore(); }
+function dino(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); ink(c, [[-260, -120], [-80, -170], [60, -160], [120, -280], [200, -300], [240, -260], [150, -220], [140, -120], [80, -60], [-80, -60]], 9120, 5, '#6fa86b'); ink(c, ell(200, -275, 7, 7, 8), 9121, 0, INK); for (const lx of [-40, 60]) stroke(c, [[lx, -70], [lx + Math.sin(BT * 5 + lx) * 10, 0]], 9122 + lx, 14); c.restore(); }
+function phone(c, x, y, s) { ink(c, rrect(x - 70 * s, y - 130 * s, 140 * s, 260 * s, 20 * s), 9130, 5, '#2a2f3a'); ink(c, rrect(x - 56 * s, y - 112 * s, 112 * s, 210 * s, 10 * s), 9131, 3, '#7fd6f0'); }
+function dish(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); stroke(c, [[0, 0], [0, -140]], 9140, 8); c.rotate(-.5); ink(c, ell(0, -170, 120, 50, 20, 0, Math.PI).concat([[-120, -170]]), 9141, 5, '#e8e8ea'); stroke(c, [[0, -170], [0, -260]], 9142, 4); c.restore(); for (let i = 0; i < 3; i++) { const ph = (BT * .7 + i / 3) % 1; c.beginPath(); c.arc(x + 60 * s, y - 280 * s, (40 + ph * 160) * s, -2.6, -1.2); c.lineWidth = 5; c.strokeStyle = `rgba(239,189,74,${1 - ph})`; c.stroke(); } }
+function fire(c, x, y, s) { for (let i = 0; i < 3; i++) { const h = (120 - i * 30) * s * (1 + .15 * Math.sin(BT * 9 + i)); ink(c, [[x - (60 - i * 15) * s, y], [x - (40 - i * 10) * s, y - h * .6], [x, y - h], [x + (40 - i * 10) * s, y - h * .6], [x + (60 - i * 15) * s, y]], 9150 + i, 3, ['#f05a28', '#f7a72d', '#ffe066'][i]); } glow(c, x, y - 60 * s, 160 * s, 'rgba(255,140,40,1)', .4); }
+function boat(c, x, y, s) { c.save(); c.translate(x, y + Math.sin(BT * 1.8) * 6); c.scale(s, s); ink(c, [[-200, -20], [200, -20], [160, 40], [-160, 40]], 9160, 5, '#8a6142'); c.restore(); }
+function train(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); for (let i = 0; i < 3; i++) { ink(c, rect(-330 + i * 220, -170, 200, 140), 9170 + i, 5, i ? '#5b7fb3' : TERRA); for (const wx of [-290 + i * 220, -170 + i * 220]) ink(c, ell(wx, -24, 26, 26, 12), 9175 + i * 2 + (wx % 2), 4, '#333'); } c.restore(); }
 const OBJ = {
   earth: (c, x, y, s) => earth(c, x, y, 110 * s), moon: (c, x, y, s) => moonO(c, x, y, 110 * s), sun: (c, x, y, s) => sun(c, x, y, 90 * s),
   planet: (c, x, y, s) => planet(c, x, y, 120 * s, '#b380db', 1800), ringplanet: (c, x, y, s) => planet(c, x, y, 100 * s, '#ebd694', 1820, true),
@@ -415,6 +459,10 @@ const OBJ = {
   book: (c, x, y, s) => book(c, x, y, s), money: (c, x, y, s) => money(c, x, y, s), skull: (c, x, y, s) => skull(c, x, y, s), ship: (c, x, y, s) => ship(c, x, y, .7 * s),
   car: (c, x, y, s) => car(c, x, y, s), tree: (c, x, y, s) => tree(c, x, y, 1.4 * s, 610), qmark: (c, x, y, s) => qmark(c, x, y, s), exclaim: (c, x, y, s) => exclam(c, x, y, s),
   chart_up: (c, x, y, s) => chart(c, x, y, s, true), chart_down: (c, x, y, s) => chart(c, x, y, s, false),
+  spaceship: (c, x, y, s) => spaceship(c, x, y, .9 * s), airplane: (c, x, y, s) => airplane(c, x, y, .9 * s), pyramid: (c, x, y, s) => pyramid(c, x, y, s), castle: (c, x, y, s) => castle(c, x, y, s), temple: (c, x, y, s) => temple(c, x, y, s),
+  mountain: (c, x, y, s) => mountain(c, x, y, s), volcano: (c, x, y, s) => volcano(c, x, y, s), cave: (c, x, y, s) => cave(c, x, y, s), dog: (c, x, y, s) => dog(c, x, y, 1.7 * s), cat: (c, x, y, s) => cat(c, x, y, 1.7 * s),
+  bird: (c, x, y, s) => { bird(c, x, y, 1.6 * s); bird(c, x + 110 * s, y + 50 * s, 1.2 * s); bird(c, x - 120 * s, y + 70 * s, 1.1 * s); }, fish: (c, x, y, s) => fish(c, x, y, 1.6 * s), whale: (c, x, y, s) => whale(c, x, y, s), dinosaur: (c, x, y, s) => dino(c, x, y, s), phone: (c, x, y, s) => phone(c, x, y, 1.4 * s),
+  radio_dish: (c, x, y, s) => dish(c, x, y, 1.6 * s), fire: (c, x, y, s) => fire(c, x, y, 1.8 * s), boat: (c, x, y, s) => boat(c, x, y, s), train: (c, x, y, s) => train(c, x, y, s),
 };
 const OBJ_KEYS = Object.keys(OBJ);
 
@@ -524,20 +572,22 @@ function drawFrame(c, T) {
     f(c, x, y, s, T, o); c.restore();
   }
   for (const o of items) {
-    if (o.t !== 'man' && o.t !== 'bot') continue;
+    if (o.t === 'crowd') { const at = o.at ?? sc.start; if (T < at) continue; crowd(c, (o.x ?? .5) * W0, o.y ? o.y * H0 : fy, clamp(+o.n || 5, 2, 8), T); continue; }
+    if (o.t !== 'man' && o.t !== 'bot' && o.t !== 'person') continue;
     const at = o.at ?? sc.start; if (T < at) continue;
-    const tx = (o.x ?? (o.t === 'man' ? .25 : .78)) * W0;
+    const tx = (o.x ?? (o.t === 'bot' ? .78 : .25)) * W0;
     let x = tx, walking = 0, dir = 0;
     if (o.enter === 'left' || o.enter === 'right') { const k = prog(T, at, at + 1.6); const sx = o.enter === 'left' ? -160 : W0 + 160; x = lerp(sx, tx, ease(k)); if (k < 1) { walking = 1; dir = o.enter === 'left' ? 1 : -1; } }
     if (o.walk_to != null && T >= (o.walk_at ?? at)) { const t0 = o.walk_at ?? at, k = prog(T, t0, t0 + 1.6), x2 = clamp(+o.walk_to, .05, .95) * W0; x = lerp(tx, x2, ease(k)); if (k < 1) { walking = 1; dir = x2 > tx ? 1 : -1; } }
     if (o.exit === 'left' || o.exit === 'right') { const t0 = sc.end - 1.4, k = prog(T, t0, sc.end); if (k > 0) { x = lerp(x, o.exit === 'left' ? -200 : W0 + 200, ease(k)); walking = 1; dir = o.exit === 'left' ? -1 : 1; } }
-    if (o.t === 'man') {
-      const auto = ['point', 'down', 'hip', 'chin', 'up', 'down', 'wave', 'shrug'];
+    if (o.t === 'man' || o.t === 'person') {
+      const pk = o.t === 'person' ? (PEOPLE[o.kind] || PEOPLE.man) : {};
+      const auto = o.t === 'person' ? ['down', 'point', 'down', 'up', 'hold', 'chin'] : ['point', 'down', 'hip', 'chin', 'up', 'down', 'wave', 'shrug'];
       const list = Array.isArray(o.poses) && o.poses.length ? o.poses : (o.talk !== false ? [o.pose || 'point'].concat(auto) : [o.pose || 'down']);
       const lt = Math.max(0, T - at - (walking ? 0 : 0)), per = 2.6, idx = Math.floor(lt / per), fr = (lt % per) / .35;
       const pA = list[idx % list.length], pB = list[(idx + list.length - 1) % list.length];
       const look = walking ? .9 * dir : (o.look ?? (tx > W0 / 2 ? -.6 : .6)) + Math.sin(T * .6 + tx) * .15;
-      man(c, x, o.y ? o.y * H0 : fy, o.size ? 480 * o.size : 480, T, { arms: walking ? ['down', 'down'] : [o.left || 'down', pA], armsFrom: idx > 0 && !walking ? [o.left || 'down', pB] : null, blend: fr, face: o.face, talk: o.talk !== false && !walking, look, flip: walking ? dir < 0 : o.flip, walk: walking });
+      man(c, x, o.y ? o.y * H0 : fy, (o.size ? 480 * o.size : 480) * (pk.scale || 1), T, { ...pk, arms: walking ? ['down', 'down'] : [o.left || 'down', pA], armsFrom: idx > 0 && !walking ? [o.left || 'down', pB] : null, blend: fr, face: o.face, talk: o.talk !== false && !walking, look, flip: walking ? dir < 0 : o.flip, walk: walking });
     } else {
       const a = o.arms || 'down', lt = T - at, wave = !walking && (Math.floor(lt / 3.1) % 3 === 2);
       bot(c, x, o.y ? o.y * H0 : fy + 20, (o.size || 1) * .7, T, { face: o.face, arms: wave ? ['down', 'wave'] : [a === 'wave' ? 'down' : a, a], hop: o.hop || walking, look: walking ? dir : (o.look ?? ((tx > W0 / 2 ? -.4 : .4) + Math.sin(T * .8 + tx) * .4)) });
@@ -614,12 +664,15 @@ Scenes must cover 0 to DURATION continuously without gaps (scene[i].end == scene
 Item types (x,y are fractions 0..1 of a 1080x1920 portrait frame; the top band y<0.16 is the yellow subtitle bar so never place things there; characters stand on the floor automatically):
 {"t":"man","x":0.2,"poses":[3-6 of "down|point|up|wave|hold|chin|shrug|hip|type"],"face":"calm|happy|wow|worry|sleep","talk":bool,"enter":"left|right|none","walk_to":0..1,"walk_at":seconds,"exit":"left|right|none"}  (poses cycle every ~2.6 s while he talks)
 {"t":"bot","x":0.8,"face":"happy|wow|worry|calm|sleep","arms":"down|up|wave|shrug|point","hop":bool,"enter":"left|right|none","walk_to":0..1,"walk_at":seconds}
+{"t":"person","kind":one of ${JSON.stringify(Object.keys(PEOPLE))},"x":0.5,"size":0.6..1.2,"poses":[...],"face":"calm|happy|wow|worry","talk":bool,"enter":"left|right|none","walk_to":0..1,"walk_at":seconds,"exit":"left|right|none","flip":bool}  (people IN the story: astronauts, scientists, villagers, pilots, a crying woman...)
+{"t":"crowd","x":0.5,"n":3..8}  (a group of people)
 {"t":"obj","kind":one of ${JSON.stringify(OBJ_KEYS)},"x":0.5,"y":0.5,"size":0.5..2,"at":seconds,"move":"none|float|fly|cross|rise|fall|orbit|spin|grow","left":"text","right":"text"}  (left/right only for kind "scale")
 {"t":"big","text":"short","y":0.3,"size":90..160,"at":seconds,"color":"yellow|white|mint|red"}  (years, numbers, titles; max 14 chars)
 {"t":"label","text":"short Thai","x":0.5,"y":0.45,"at":seconds,"color":"yellow|white|red|mint|navy","size":32..48}  (max 26 chars)
 {"t":"note","lines":["..",".."],"y":0.35,"at":seconds}  (sticky note for caveats like "no evidence")
 {"t":"cross","x":0.5,"y":0.5,"size":1,"at":seconds}  (red X drawn over something wrong)
-Rules: every scene has 3-8 items; time each item's "at" to the moment the narration mentions it; keep text Thai, short, never a copy of the subtitle; at most 3 labels visible at once and spread them vertically (y 0.25-0.75) so they don't overlap each other, objects, or characters' heads (characters occupy y>0.55 near their x); use "man" and "bot" in most scenes as the hosts (man usually x 0.2-0.3, bot x 0.75-0.85); use space/moon/sky backgrounds for space topics, night or ghost settings for horror, etc.; real named people must NOT be drawn as characters — show their name on a label instead; use "big" for years and key numbers. In "warnings" (Thai), list factual errors or misspellings you notice in the script (or [] if none).`;
+SHOW THE STORY, NOT THE HOSTS: each scene must depict what the narration is talking about at that moment — if it talks about a spaceship, show the spaceship flying; a person → a "person" of the right kind doing it; a place → that place (background + objects like pyramid, castle, temple, mountain, volcano, cave); animals → the animals. The hosts ("man" + "bot") are OPTIONAL narrators: use them only in the opening scene, the closing scene, or a scene where they explain/react — at most about one scene in three, and never in every scene.
+Rules: every scene has 3-8 items; time each item's "at" to the moment the narration mentions it; keep text Thai, short, never a copy of the subtitle; at most 3 labels visible at once and spread them vertically (y 0.25-0.75) so they don't overlap each other, objects, or characters' heads (characters occupy y>0.55 near their x); when the hosts appear, man is usually x 0.2-0.3 and bot x 0.75-0.85; use space/moon/sky backgrounds for space topics, night or ghost settings for horror, etc.; real named people must NOT be drawn as characters — show their name on a label instead; use "big" for years and key numbers. In "warnings" (Thai), list factual errors or misspellings you notice in the script (or [] if none).`;
 const IN_CLAUDE = !!window.claude;
 const keyGet = id => { try { return localStorage.getItem('dcs_' + id) || ''; } catch (e) { return ''; } };
 ['kAnt', 'mAnt', 'kOai', 'mGpt', 'kEl', 'vEl', 'mEl'].forEach(id => { const el = $(id), v = keyGet(id); if (v) el.value = v; el.addEventListener('change', () => { try { localStorage.setItem('dcs_' + id, el.value.trim()); } catch (e) { } }); });
@@ -692,16 +745,22 @@ async function planClaude() {
   $('pStat').textContent = engine() + ' กำลังออกแบบฉากและตัดต่อ…';
   return await llm(prompt, true, 'complex');
 }
+const KW = [[/ยานอวกาศ|ยาน/, { t: 'obj', kind: 'spaceship', move: 'cross' }], [/จรวด/, { t: 'obj', kind: 'rocket', move: 'rise' }], [/หลุมดำ/, { t: 'obj', kind: 'blackhole' }], [/ดาราจักร|กาแล็กซี/, { t: 'obj', kind: 'galaxy' }], [/ดวงจันทร์/, { t: 'obj', kind: 'moon' }], [/ดวงอาทิตย์/, { t: 'obj', kind: 'sun' }], [/ดาวอังคาร/, { t: 'obj', kind: 'redplanet' }], [/ดาวเคราะห์/, { t: 'obj', kind: 'planet' }], [/โลก/, { t: 'obj', kind: 'earth' }], [/ดาวฤกษ์|ดวงดาว/, { t: 'obj', kind: 'star' }], [/UFO|ยูเอฟโอ|จานบิน/i, { t: 'obj', kind: 'ufo', move: 'cross' }], [/มนุษย์ต่างดาว|เอเลียน/, { t: 'obj', kind: 'alien' }], [/ดาวเทียม/, { t: 'obj', kind: 'satellite', move: 'orbit' }], [/กล้องโทรทรรศน์วิทยุ|สัญญาณ|คลื่นวิทยุ/, { t: 'obj', kind: 'radio_dish' }], [/กล้องโทรทรรศน์/, { t: 'obj', kind: 'telescope' }], [/ผี|วิญญาณ/, { t: 'obj', kind: 'ghost' }], [/เครื่องบิน/, { t: 'obj', kind: 'airplane', move: 'cross' }], [/รถไฟ/, { t: 'obj', kind: 'train', move: 'cross' }], [/เรือ/, { t: 'obj', kind: 'ship' }], [/รถ/, { t: 'obj', kind: 'car', move: 'cross' }], [/ภูเขาไฟ/, { t: 'obj', kind: 'volcano' }], [/ภูเขา/, { t: 'obj', kind: 'mountain' }], [/ถ้ำ|ใต้ดิน/, { t: 'obj', kind: 'cave' }], [/พีระมิด/, { t: 'obj', kind: 'pyramid' }], [/ปราสาท/, { t: 'obj', kind: 'castle' }], [/วัด|วิหาร/, { t: 'obj', kind: 'temple' }], [/ไดโนเสาร์/, { t: 'obj', kind: 'dinosaur' }], [/วาฬ/, { t: 'obj', kind: 'whale', move: 'cross' }], [/ปลา/, { t: 'obj', kind: 'fish', move: 'cross' }], [/นก/, { t: 'obj', kind: 'bird', move: 'cross' }], [/หมา|สุนัข/, { t: 'obj', kind: 'dog' }], [/แมว/, { t: 'obj', kind: 'cat' }], [/ไฟไหม้|เปลวไฟ|ไฟ/, { t: 'obj', kind: 'fire' }], [/เงิน|ราคา|บาท/, { t: 'obj', kind: 'money' }], [/บ้าน/, { t: 'obj', kind: 'house' }], [/ต้นไม้|ป่า/, { t: 'obj', kind: 'tree' }], [/หนังสือ|บันทึก/, { t: 'obj', kind: 'book' }], [/โทรศัพท์|มือถือ/, { t: 'obj', kind: 'phone' }], [/DNA|ดีเอ็นเอ|พันธุกรรม/i, { t: 'obj', kind: 'dna' }], [/หัวใจ/, { t: 'obj', kind: 'heart' }], [/นักบินอวกาศ/, { t: 'person', kind: 'astronaut' }], [/นักวิทยาศาสตร์|นักวิจัย|นักดาราศาสตร์/, { t: 'person', kind: 'scientist' }], [/ทหาร|กองทัพ/, { t: 'person', kind: 'soldier' }], [/นักบิน/, { t: 'person', kind: 'pilot' }], [/ผู้หญิง|หญิงสาว/, { t: 'person', kind: 'woman' }], [/เด็ก/, { t: 'person', kind: 'kid' }], [/ชาวบ้าน|ผู้คน|ประชาชน/, { t: 'crowd', n: 5 }], [/คนงาน/, { t: 'person', kind: 'worker' }]];
 function planQuick() {
   const sc = [], caps = S.caps; const bgs = ({ space: ['space', 'room_night', 'moon', 'lab', 'sky'], mystery: ['room_night', 'desert', 'city_night', 'space'], horror: ['night_forest', 'room_night', 'city_night'], history: ['paper', 'desert', 'office', 'ocean'], story: ['room_night', 'forest', 'night_forest'], facts: ['room_day', 'office', 'lab', 'sky'], nature: ['forest', 'ocean', 'desert', 'sky'], money: ['office', 'city_night', 'room_day'] })[$('genre').value] || ['room_day', 'room_night', 'space', 'office', 'sky', 'lab'];
   let i = 0, n = 0;
   while (i < caps.length) {
     const j = Math.min(caps.length, i + 3), start = n ? sc[n - 1].end : 0, end = j < caps.length ? caps[j].a : S.dur;
-    const items = [{ t: 'man', x: .24, pose: n % 2 ? 'chin' : 'point', face: n % 3 === 1 ? 'wow' : 'calm', talk: true }, { t: 'bot', x: .8, face: n % 2 ? 'wow' : 'happy', arms: n % 3 === 2 ? 'wave' : 'down' }];
+    const last = j >= caps.length, hosts = n === 0 || last;
+    const items = hosts ? [{ t: 'man', x: .24, pose: 'point', face: 'calm', talk: true, enter: 'left' }, { t: 'bot', x: .8, face: 'happy', arms: 'wave', enter: 'right' }] : [];
+    const text = caps.slice(i, j).map(c => c.s).join(' ');
+    const found = KW.filter(([re]) => re.test(text)).slice(0, 3);
+    found.forEach(([, it], q) => { const o = { ...it, at: caps[i].a + q * 1.2 }; if (o.t === 'obj') { o.x = [.5, .3, .72][q]; o.y = hosts ? [.42, .38, .48][q] : [.5, .4, .62][q]; o.move = o.move || ['float', 'fly', 'rise'][q]; } else { o.x = [.5, .3, .72][q]; o.enter = q % 2 ? 'right' : 'left'; } items.push(o); });
+    if (!hosts && !found.length) items.push({ t: 'man', x: .3, pose: 'chin', talk: true, enter: 'left' });
     for (let k = i; k < j; k++) {
       const s = caps[k].s; const yr = s.match(/(1[5-9]\d\d|20\d\d)/);
-      if (yr && !items.some(o => o.t === 'big')) items.push({ t: 'big', text: yr[1], y: .3, at: caps[k].a });
-      else items.push({ t: 'label', text: s.split(/\s+/).slice(0, 3).join(' ').slice(0, 24), x: .5, y: .3 + (k - i) * .1, at: caps[k].a, color: ['yellow', 'white', 'mint'][(k - i) % 3] });
+      if (yr && !items.some(o => o.t === 'big')) items.push({ t: 'big', text: yr[1], y: .24, at: caps[k].a });
+      else if (k === i) items.push({ t: 'label', text: s.split(/\s+/).slice(0, 3).join(' ').slice(0, 24), x: .5, y: .26, at: caps[k].a, color: 'yellow' });
     }
     sc.push({ start, end, bg: bgs[n % bgs.length], dark: $('genre').value === 'horror' ? .3 : 0, fx: ({ horror: 'rain', space: 'shooting_stars', facts: 'sparkles', nature: 'dust' })[$('genre').value] || 'none', cam: ['zoom_in', 'pan_left', 'zoom_out', 'pan_right'][n % 4], trans: n % 3 === 2 ? 'wipe' : 'fade', items }); i = j; n++;
   }
@@ -728,7 +787,7 @@ function sanitizePlan(p) {
   const CAMS = ['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'pan_up', 'punch', 'shake'], TRS = ['fade', 'flash', 'wipe', 'cut'];
   const sc = p.scenes.map(s => ({ start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', fx: ['rain', 'snow', 'embers', 'bubbles', 'dust', 'sparkles', 'confetti', 'speed', 'shooting_stars'].includes(s.fx) ? s.fx : 'none', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).slice(0, 12).map(fixItem) })).sort((a, b) => a.start - b.start);
   sc.forEach((s, i) => {
-    const chars = s.items.filter(o => o.t === 'man' || o.t === 'bot');
+    const chars = s.items.filter(o => o.t === 'man' || o.t === 'bot' || o.t === 'person');
     if (chars.length && !chars.some(o => o.enter || o.walk_to != null)) {
       const m = chars[i % chars.length];
       if (i % 2 === 0) m.enter = (m.x ?? .5) < .5 ? 'left' : 'right';
