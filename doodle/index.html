@@ -61,6 +61,11 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 .capset .it{border:2px solid var(--line);border-radius:12px;padding:10px}
 .capset .it h3{margin:0 0 6px;font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .capset pre{white-space:pre-wrap;margin:0;font:15px/1.5 Mali,system-ui}
+.hist{display:grid;gap:10px}
+.hi{border:2px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px}
+.hi b{font-size:16px;overflow-wrap:anywhere}.hi .tt{font-size:13px;color:var(--mut)}
+.hi .row button{font-size:14px;padding:6px 10px;min-height:40px;border:2px solid var(--line);border-radius:8px;background:transparent}
+.hi .row button.del{color:var(--terra);border-color:var(--terra)}
 .cp{font-size:14px;padding:4px 10px;min-height:36px;border:2px solid var(--line);border-radius:8px;background:transparent}
 </style>
 <div class="card" id="c0">
@@ -117,6 +122,12 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <div class="row"><button class="btn alt" id="bCaps" disabled>สร้างแคปชั่น 5 แบบ</button></div>
 <div class="status" id="cStat"></div>
 <div class="capset" id="caps"></div>
+</div>
+<div class="card" id="histCard">
+<h2><span class="n">6</span>ประวัติคลิป</h2>
+<p class="mut" style="margin-top:0">คลิปที่ทำเสร็จจะถูกเก็บไว้ในเบราว์เซอร์ของเครื่องนี้ (เปิดจากเครื่องอื่นจะไม่เห็น) เก็บล่าสุดได้ 30 คลิป</p>
+<div class="status" id="hStat"></div>
+<div class="hist" id="hist"></div>
 </div>
 </section>
 <aside>
@@ -891,11 +902,56 @@ async function doVoice() {
 }
 $('bVoice').addEventListener('click', () => doVoice());
 
+
+/* ================= history (IndexedDB, this browser only) ================= */
+const HDB = { db: null };
+function hOpen() {
+  if (HDB.db) return Promise.resolve(HDB.db);
+  return new Promise((res, rej) => { let rq; try { rq = indexedDB.open('doodle_clip_studio', 1); } catch (e) { rej(e); return; } rq.onupgradeneeded = () => rq.result.createObjectStore('clips', { keyPath: 'id', autoIncrement: true }); rq.onsuccess = () => { HDB.db = rq.result; res(HDB.db); }; rq.onerror = () => rej(rq.error); });
+}
+async function hTx(mode, fn) { const db = await hOpen(); return new Promise((res, rej) => { const tx = db.transaction('clips', mode), st = tx.objectStore('clips'); let out; Promise.resolve(fn(st)).then(v => out = v); tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); }
+const hReq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function hAll() { try { const db = await hOpen(); return await hReq(db.transaction('clips').objectStore('clips').getAll()); } catch (e) { return []; } }
+async function hSave(rec) {
+  try {
+    const id = await hReq((await hOpen()).transaction('clips', 'readwrite').objectStore('clips').add(rec));
+    const all = await hAll(); if (all.length > 30) { const st = (await hOpen()).transaction('clips', 'readwrite').objectStore('clips'); all.sort((a, b) => a.ts - b.ts).slice(0, all.length - 30).forEach(r => st.delete(r.id)); }
+    return id;
+  } catch (e) { $('hStat').textContent = 'เก็บคลิปลงประวัติไม่ได้ (พื้นที่เบราว์เซอร์อาจเต็ม ลองลบคลิปเก่า)'; return null; }
+}
+async function hPut(rec) { try { await hReq((await hOpen()).transaction('clips', 'readwrite').objectStore('clips').put(rec)); } catch (e) { } }
+async function hDel(id) { try { await hReq((await hOpen()).transaction('clips', 'readwrite').objectStore('clips').delete(id)); } catch (e) { } }
+function showCaps(r) {
+  const items = [['TikTok', r.tiktok], ['YouTube Shorts ชื่อ', r.yt_title], ['YouTube Shorts คำอธิบาย', r.yt_desc], ['Facebook Reels', r.facebook], ['One-liner', r.oneliner], ['คอมเมนต์ปักหมุด', r.pinned]];
+  const box = $('caps'); box.innerHTML = '';
+  items.forEach(([h, v]) => { const d = document.createElement('div'); d.className = 'it'; const hh = document.createElement('h3'); hh.textContent = h; const b = document.createElement('button'); b.className = 'cp'; b.textContent = 'คัดลอก'; b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(String(v || '')); b.textContent = 'คัดลอกแล้ว'; } catch (e) { b.textContent = 'คัดลอกไม่ได้'; } }); hh.appendChild(b); const pre = document.createElement('pre'); pre.textContent = String(v || ''); d.append(hh, pre); box.appendChild(d); });
+}
+async function renderHist() {
+  const box = $('hist'), all = (await hAll()).sort((a, b) => b.ts - a.ts);
+  box.innerHTML = '';
+  if (!all.length) { const p = document.createElement('p'); p.className = 'mut'; p.textContent = 'ยังไม่มีคลิป ทำคลิปเสร็จแล้วจะขึ้นที่นี่อัตโนมัติ'; box.appendChild(p); return; }
+  for (const r of all) {
+    const d = document.createElement('div'); d.className = 'hi';
+    const t = document.createElement('b'); t.textContent = r.title || 'คลิปไม่มีชื่อ';
+    const m = document.createElement('div'); m.className = 'tt'; m.textContent = `${new Date(r.ts).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })} · ${fmt(r.dur)} นาที · ${(r.size / 1048576).toFixed(1)} MB${r.genre ? ' · ' + r.genre : ''}`;
+    const row = document.createElement('div'); row.className = 'row';
+    const mk = (label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.addEventListener('click', fn); row.appendChild(b); return b; };
+    mk('▶ ดู', () => { S.blob = r.blob; S.filename = r.filename || 'doodle_clip.mp4'; const v = $('outVid'); v.src = URL.createObjectURL(r.blob); v.style.display = 'block'; $('bSave').disabled = false; $('eStat').textContent = 'เปิดคลิปจากประวัติ · กด 💾 บันทึกวิดีโอ ได้'; v.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    mk('💾 บันทึก', () => { S.blob = r.blob; S.filename = r.filename || 'doodle_clip.mp4'; $('bSave').click(); });
+    if (r.caps) mk('📋 แคปชั่น', () => { showCaps(r.caps); $('caps').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    if (r.script) mk('📝 ใช้บทนี้', () => { $('script').value = r.script; if (r.topic) $('topic').value = r.topic; S.scriptTopic = r.scriptTopic || ''; try { localStorage.setItem('dcs_script', r.script); } catch (e) { } ready(); $('script').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    const del = mk('🗑 ลบ', async () => { if (del.dataset.c) { await hDel(r.id); renderHist(); } else { del.dataset.c = 1; del.textContent = 'แตะอีกครั้งเพื่อลบ'; setTimeout(() => { del.dataset.c = ''; del.textContent = '🗑 ลบ'; }, 3000); } }, 'del');
+    d.append(t, m, row); box.appendChild(d);
+  }
+}
+renderHist();
+
 /* ================= captions ================= */
 async function doCaps() {
   $('bCaps').disabled = true; $('cStat').textContent = 'กำลังเขียนแคปชั่น…';
   try {
     const r = await llm(`Write Thai social captions for a short ${genre().name} video based on this narration script. Return ONLY JSON {"tiktok":string,"yt_title":string,"yt_desc":string,"facebook":string,"oneliner":string,"pinned":string}. TikTok: hook + 1-2 emojis + 6-7 hashtags. YouTube title ends with #shorts; description 3-4 sentences + 4 hashtags. Facebook Reels: 3-4 short lines + 3 hashtags. One-liner: one punchy line. Pinned comment: starts with 📌, adds a useful fact or caveat and a question to invite comments. Stay factual; if the story is fiction or unproven, say so in the pinned comment.\n\nSCRIPT:\n${$('script').value}`, true, 'default');
+    if (S.histId) { const all = await hAll(); const rec = all.find(x => x.id === S.histId); if (rec) { rec.caps = r; await hPut(rec); renderHist(); } }
     const items = [['TikTok', r.tiktok], ['YouTube Shorts ชื่อ', r.yt_title], ['YouTube Shorts คำอธิบาย', r.yt_desc], ['Facebook Reels', r.facebook], ['One-liner', r.oneliner], ['คอมเมนต์ปักหมุด', r.pinned]];
     const box = $('caps'); box.innerHTML = '';
     items.forEach(([h, v]) => { const d = document.createElement('div'); d.className = 'it'; const hh = document.createElement('h3'); hh.textContent = h; const b = document.createElement('button'); b.className = 'cp'; b.textContent = 'คัดลอก'; b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(String(v || '')); b.textContent = 'คัดลอกแล้ว'; } catch (e) { b.textContent = 'คัดลอกไม่ได้'; } }); hh.appendChild(b); const pre = document.createElement('pre'); pre.textContent = String(v || ''); d.append(hh, pre); box.appendChild(d); });
@@ -988,6 +1044,9 @@ async function doExport() {
     if (window.VideoEncoder && window.AudioEncoder && window.Mp4Muxer) { try { blob = await exportWebCodecs(rate, R); } catch (e) { console.warn('webcodecs fallback:', e && e.message); blob = null; } }
     if (!blob) blob = await exportRealtime(rate, R);
     S.blob = blob; $('prog').style.width = '100%';
+    { const topic = $('topic').value.trim(), first = $('script').value.trim().split('\n')[0].slice(0, 60);
+      S.histId = await hSave({ ts: Date.now(), title: topic || first || S.filename, topic, genre: genre().name, dur: S.dur / rate, size: blob.size, blob, filename: S.filename, script: $('script').value, scriptTopic: S.scriptTopic || '', caps: null });
+      renderHist(); }
     $('eStat').textContent = `เสร็จแล้ว · ${(blob.size / 1048576).toFixed(1)} MB · ยาว ${fmt(S.dur / rate)}`;
     const v = $('outVid'); v.src = URL.createObjectURL(blob); v.style.display = 'block'; $('bSave').disabled = false;
   } catch (e) { $('eStat').textContent = 'ส่งออกไม่สำเร็จ: ' + (e.message || e); }
