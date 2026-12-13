@@ -1235,7 +1235,9 @@ async function renderHist() {
   const box = $('hist'), all = (await hAll()).sort((a, b) => b.ts - a.ts);
   box.innerHTML = '';
   if (!all.length) { const p = document.createElement('p'); p.className = 'mut'; p.textContent = 'ยังไม่มีคลิป ทำคลิปเสร็จแล้วจะขึ้นที่นี่อัตโนมัติ'; box.appendChild(p); return; }
-  for (const r of all) {
+  const SHOW = 3, list = S.histMore ? all : all.slice(0, SHOW);
+  const sum = document.createElement('p'); sum.className = 'mut'; sum.style.margin = '0 0 6px'; sum.textContent = `เก็บไว้ ${all.length}/30 คลิป · ${(all.reduce((t, r) => t + (r.size || 0), 0) / 1048576).toFixed(0)} MB (เกิน 30 ลบคลิปเก่าสุดอัตโนมัติ)`; box.appendChild(sum);
+  for (const r of list) {
     const d = document.createElement('div'); d.className = 'hi';
     const t = document.createElement('b'); t.textContent = r.title || 'คลิปไม่มีชื่อ';
     const m = document.createElement('div'); m.className = 'tt'; m.textContent = `${new Date(r.ts).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })} · ${fmt(r.dur)} นาที · ${(r.size / 1048576).toFixed(1)} MB${r.genre ? ' · ' + r.genre : ''}`;
@@ -1248,6 +1250,7 @@ async function renderHist() {
     const del = mk('🗑 ลบ', async () => { if (del.dataset.c) { await hDel(r.id); renderHist(); } else { del.dataset.c = 1; del.textContent = 'แตะอีกครั้งเพื่อลบ'; setTimeout(() => { del.dataset.c = ''; del.textContent = '🗑 ลบ'; }, 3000); } }, 'del');
     d.append(t, m, row); box.appendChild(d);
   }
+  if (all.length > SHOW) { const b = document.createElement('button'); b.className = 'btn alt'; b.style.width = '100%'; b.style.marginTop = '6px'; b.textContent = S.histMore ? '▲ ย่อ แสดงแค่ล่าสุด' : `▼ ดูทั้งหมด (${all.length} คลิป)`; b.addEventListener('click', () => { S.histMore = !S.histMore; renderHist(); }); box.appendChild(b); }
 }
 renderHist();
 
