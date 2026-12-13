@@ -65,12 +65,13 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 </style>
 <div class="card" id="c0">
 <h2><span class="n">0</span>เขียนบทและสร้างเสียง (ไม่บังคับ)</h2>
-<p class="mut" style="margin-top:0">ถ้ามีไฟล์เสียงอยู่แล้ว ข้ามไปขั้นที่ 1 ได้เลย</p>
+<p class="mut" style="margin-top:0">ใส่หัวข้อแล้วกด ⚡ ปุ่มเดียว ระบบจะเขียนบท ทำเสียง ออกแบบฉาก ตัดต่อ ส่งออก MP4 และเขียนแคปชั่นให้ครบ ถ้ามีไฟล์เสียงกับสคริปต์อยู่แล้ว ใส่ในขั้นที่ 1–2 แล้วกด ⚡ ได้เลย</p>
 <textarea id="topic" style="min-height:80px" placeholder="หัวข้อหรือไอเดียของคลิป เช่น ดาวที่ฝนตกเป็นแก้ว HD 189733b"></textarea>
 <div class="row" style="margin-top:8px">
 <select id="slen"><option value="170" selected>บทยาว ~2:50</option><option value="120">~2:00</option><option value="60">~1:00</option></select>
 <select id="swriter"><option value="gpt" selected>เขียนบทด้วย GPT</option><option value="claude">เขียนบทด้วย Claude</option></select>
-<button class="btn" id="bWrite">เขียนบท</button>
+<button class="btn go" id="bAuto">⚡ ทำคลิปอัตโนมัติ</button>
+<button class="btn alt" id="bWrite">เขียนบท</button>
 <button class="btn alt" id="bVoice">สร้างเสียง ElevenLabs</button>
 </div>
 <div class="status" id="wStat"></div>
@@ -292,7 +293,7 @@ function man(c, x, y, h, T, o = {}) {
   const arms = o.arms || ['down', 'down'], face = o.face || 'calm', look = o.look || 0, walk = o.walk || 0, flip = o.flip, tie = o.tie || TERRA;
   h *= 1.3; const u = h / 100, L = u / 4.4;
   c.save(); if (flip) { c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); }
-  const bob = walk ? Math.sin(T * 7) * u * .8 : 0, hip = y - 44 * u + bob, sh = hip - 34 * u;
+  const bob = walk ? Math.sin(T * 7) * u * .8 : Math.sin(T * 2.2 + x) * u * .7, hip = y - 44 * u + bob, sh = hip - 34 * u;
   for (const [sg, sd] of [[-1, 1], [1, 2]]) {
     const sw = Math.sin(T * 7 + (sg < 0 ? 0 : Math.PI)) * 10 * u * walk, fx = x + sg * 6 * u + sw;
     stroke(c, [[x + sg * 4 * u, hip], [x + sg * 5 * u + sw * .5, hip + 22 * u], [fx, y]], 1200 + sd, 6.5 * L);
@@ -302,7 +303,9 @@ function man(c, x, y, h, T, o = {}) {
   ink(c, [[x - 5 * u, sh], [x + 5 * u, sh], [x, sh + 12 * u]], 1221, 2.6 * L, '#f5f2eb');
   ink(c, [[x - 2 * u, sh + 3 * u], [x + 2 * u, sh + 3 * u], [x + 2.6 * u, sh + 16 * u], [x, sh + 19 * u], [x - 2.6 * u, sh + 16 * u]], 1222, 2 * L, tie);
   for (const [sd, pose, k] of [[-1, arms[0], 1], [1, arms[1], 2]]) {
-    const p = armPts(x + sd * 11 * u, sh + 2 * u, pose, u, sd, T);
+    let p = armPts(x + sd * 11 * u, sh + 2 * u, pose, u, sd, T);
+    if (o.armsFrom && o.blend < 1) { const q = armPts(x + sd * 11 * u, sh + 2 * u, o.armsFrom[k - 1], u, sd, T), b = ease(o.blend); p = p.map((pt, i) => [lerp(q[i][0], pt[0], b), lerp(q[i][1], pt[1], b)]); }
+    if (walk && pose === 'down') { const sw = Math.sin(T * 7 + (sd < 0 ? Math.PI : 0)) * 6 * u; p = p.map((pt, i) => i ? [pt[0] + sw * i / 2, pt[1]] : pt); }
     stroke(c, p, 1230 + k, 5.5 * L); const e = p[p.length - 1]; ink(c, ell(e[0], e[1], 3.2 * u, 2.7 * u, 10), 1240 + k, 0, INK);
   }
   stroke(c, [[x, sh], [x, sh - 4 * u]], 1250, 5 * L);
@@ -312,7 +315,8 @@ function man(c, x, y, h, T, o = {}) {
   const gx = hx + look * 2 * u;
   for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4.4 * u, hy - u, 3.6 * u, 3.2 * u, 12), 1260 + sg, 2.6 * L, '#fff');
   stroke(c, [[gx - u, hy - 1.4 * u], [gx + u, hy - 1.4 * u]], 1263, 2.2 * L);
-  for (const sg of [-1, 1]) { const ex = gx + sg * 4.4 * u + look * 1.2 * u; if (face === 'sleep') stroke(c, [[ex - 1.6 * u, hy - .6 * u], [ex + 1.6 * u, hy - .6 * u]], 1264 + sg, 2 * L); else { const s = face === 'wow' ? 1.1 : 1.5; ink(c, ell(ex, hy - u, s * u, s * u, 8), 1266 + sg, 0, INK); } }
+  const blink = ((T + x * .013) % 3.3) < .13;
+  for (const sg of [-1, 1]) { const ex = gx + sg * 4.4 * u + look * 1.2 * u; if (face === 'sleep' || blink) stroke(c, [[ex - 1.6 * u, hy - .6 * u], [ex + 1.6 * u, hy - .6 * u]], 1264 + sg, 2 * L); else { const s = face === 'wow' ? 1.1 : 1.5; ink(c, ell(ex, hy - u, s * u, s * u, 8), 1266 + sg, 0, INK); } }
   const my = hy + 5.6 * u, talking = o.talk && Math.sin(T * 14) > 0;
   if (face === 'wow') ink(c, ell(gx, my, 1.8 * u, 2.2 * u, 10), 1270, 2 * L, INK);
   else if (face === 'happy' || talking) ink(c, ell(gx, my - .4 * u, 2.8 * u, 1.9 * u, 10, 0, Math.PI), 1271, 2 * L, INK);
@@ -322,7 +326,7 @@ function man(c, x, y, h, T, o = {}) {
 }
 function bot(c, x, y, s, T, o = {}) {
   const face = o.face || 'happy', arms = o.arms || ['down', 'down'], look = o.look || 0, bulb = o.bulb ?? 1;
-  s *= 1.35; c.save(); c.translate(x, y - Math.abs(Math.sin(T * 6)) * 30 * (o.hop ? 1 : 0)); c.scale(o.flip ? -s : s, s);
+  s *= 1.35; c.save(); c.translate(x, y - Math.abs(Math.sin(T * 6)) * 30 * (o.hop ? 1 : 0) - Math.abs(Math.sin(T * 2.6 + x)) * 6); c.rotate(Math.sin(T * 1.7 + x) * .035); c.scale(o.flip ? -s : s, s);
   for (const sg of [-1, 1]) { stroke(c, [[sg * 26, -40], [sg * 30, -14], [sg * 34, 0]], 1300 + sg, 7); ink(c, ell(sg * 38, 0, 14, 6, 10), 1302 + sg, 0, INK); }
   for (const [sg, pose] of [[-1, arms[0]], [1, arms[1]]]) {
     const P = { up: [[66, -110], [92, -150], [100, -190]], wave: [[66, -110], [96, -140], [104 + 14 * Math.sin(T * 9), -180]], hold: [[66, -100], [84, -80], [96, -96]], point: [[66, -110], [104, -120], [140, -126]], shrug: [[66, -100], [96, -96], [104, -126]] }[pose] || [[66, -100], [82, -74], [86, -50]];
@@ -449,7 +453,7 @@ function capAt(T) { for (const c of S.caps) if (T >= c.a && T < c.b) return c; r
 function moveXY(o, T, sc) {
   let x = (o.x ?? .5) * W0, y = (o.y ?? .5) * H0; const at = o.at ?? sc.start, lt = T - at;
   switch (o.move) {
-    case 'float': y += Math.sin(T * 1.6 + x) * 18; break;
+    case undefined: case 'float': y += Math.sin(T * 1.6 + x) * 18; x += Math.sin(T * .9 + y) * 8; break;
     case 'fly': { const k = ease(prog(T, at, Math.min(sc.end, at + 4))); x = lerp(-250, x, k); y = lerp(y - 300, y, k); break; }
     case 'cross': { const k = prog(T, sc.start, sc.end); x = lerp(-200, W0 + 200, k); y += Math.sin(T * 2) * 20; break; }
     case 'rise': { const k = ease(prog(T, at, at + 2.5)); y = lerp(H0 + 300, y, k); break; }
@@ -458,12 +462,29 @@ function moveXY(o, T, sc) {
   }
   return [x, y];
 }
+function drawFX(c, fx, T) {
+  if (!fx || fx === 'none') return;
+  const r = rng(fx.length * 97);
+  for (let i = 0; i < 46; i++) {
+    const x0 = r() * W0, y0 = r() * H0, sp = .5 + r(), ph = r() * 10;
+    if (fx === 'rain') { const y = (y0 + T * 1400 * sp) % (H0 + 100) - 50, x = x0 - (y / H0) * 120; stroke(c, [[x, y], [x - 12, y + 46]], 7000 + i, 2.6, '#a8c8f0', .7); }
+    else if (fx === 'snow') { const y = (y0 + T * 120 * sp) % (H0 + 40) - 20, x = x0 + Math.sin(T + ph) * 30; c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(x, y, 4 + sp * 3, 0, 7); c.fill(); }
+    else if (fx === 'embers') { const y = H0 - ((H0 - y0) + T * 160 * sp) % (H0 + 40), x = x0 + Math.sin(T * 2 + ph) * 26; glow(c, x, y, 16, 'rgba(255,140,51,1)', .8); }
+    else if (fx === 'bubbles') { const y = H0 - ((H0 - y0) + T * 110 * sp) % (H0 + 60), x = x0 + Math.sin(T * 1.5 + ph) * 22; stroke(c, ell(x, y, 8 + sp * 8, 8 + sp * 8, 10), 7100 + i, 2, '#e8f6ff', .8); }
+    else if (fx === 'dust') { const x = (x0 + T * 40 * sp) % W0, y = y0 + Math.sin(T + ph) * 20; c.fillStyle = 'rgba(240,220,180,.55)'; c.beginPath(); c.arc(x, y, 3 + sp * 2, 0, 7); c.fill(); }
+    else if (fx === 'sparkles') { const a = Math.max(0, Math.sin(T * 3 * sp + ph)); if (a > .2) { const s = 10 * a + 4; stroke(c, [[x0 - s, y0], [x0 + s, y0]], 7200 + i, 3, '#ffe680', a); stroke(c, [[x0, y0 - s], [x0, y0 + s]], 7300 + i, 3, '#ffe680', a); } }
+    else if (fx === 'confetti') { const y = (y0 + T * 260 * sp) % (H0 + 40) - 20, x = x0 + Math.sin(T * 2 + ph) * 40; c.save(); c.translate(x, y); c.rotate(T * 4 * sp + ph); c.fillStyle = [MUST, TERRA, MINT, '#7fa8f0'][i % 4]; c.fillRect(-8, -4, 16, 8); c.restore(); }
+    else if (fx === 'speed') { const y = y0, x = (x0 + T * 2400 * sp) % (W0 + 400) - 200; stroke(c, [[x, y], [x + 160 * sp, y]], 7400 + i, 3, '#ffffff', .5); }
+    else if (fx === 'shooting_stars' && i < 4) { const k = ((T * .35 + i * .27) % 1), x = lerp(W0 * (.2 + i * .2), W0 * (.2 + i * .2) - 500, k), y = lerp(200 + i * 120, 700 + i * 120, k); stroke(c, [[x, y], [x + 120, y - 120]], 7500 + i, 4, '#fff6c4', 1 - k); }
+  }
+}
 function drawFrame(c, T) {
   BT = T;
   const sc = sceneAt(T);
   c.save();
   { const k = ease(prog(T, sc.start, sc.end)), cx = W0 / 2, cy = H0 * .55; let z = 1, dx = 0, dy = 0;
     switch (sc.cam) {
+      case 'none': case undefined: z = 1 + .05 * k; break;
       case 'zoom_in': z = 1 + .14 * k; break;
       case 'zoom_out': z = 1.14 - .14 * k; break;
       case 'pan_left': z = 1.12; dx = lerp(60, -60, k); break;
@@ -483,20 +504,37 @@ function drawFrame(c, T) {
     const k = o.move === 'grow' ? ease(prog(T, at, at + 1.2)) : popK(T, at);
     const [x, y] = moveXY(o, T, sc), f = OBJ[o.kind]; if (!f) continue;
     const s = (o.size || 1);
-    c.save(); c.translate(x, y); const kk = Math.max(k, .01); c.scale(kk, kk); if (o.move === 'spin') c.rotate(T * .8); c.translate(-x, -y);
+    c.save(); c.translate(x, y); const kk = Math.max(k, .01); c.scale(kk, kk); if (o.move === 'spin') c.rotate(T * .8); else if (o.move !== 'none') c.rotate(Math.sin(T * 1.3 + x) * .05); c.translate(-x, -y);
     f(c, x, y, s, T, o); c.restore();
   }
   for (const o of items) {
-    if (o.t === 'man') { const at = o.at ?? sc.start; if (T < at) continue; man(c, (o.x ?? .25) * W0, o.y ? o.y * H0 : fy, o.size ? 480 * o.size : 480, T, { arms: o.arms || [o.left || 'down', o.pose || 'down'], face: o.face, talk: o.talk, look: o.look ?? (o.x > .5 ? -.6 : .6), flip: o.flip, walk: o.walk ? 1 : 0 }); }
-    if (o.t === 'bot') { const at = o.at ?? sc.start; if (T < at) continue; const a = o.arms || 'down'; bot(c, (o.x ?? .78) * W0, o.y ? o.y * H0 : fy + 20, (o.size || 1) * .7, T, { face: o.face, arms: [a === 'wave' ? 'down' : a, a], hop: o.hop, look: o.look ?? ((o.x ?? .78) > .5 ? -.4 : .4) }); }
+    if (o.t !== 'man' && o.t !== 'bot') continue;
+    const at = o.at ?? sc.start; if (T < at) continue;
+    const tx = (o.x ?? (o.t === 'man' ? .25 : .78)) * W0;
+    let x = tx, walking = 0, dir = 0;
+    if (o.enter === 'left' || o.enter === 'right') { const k = prog(T, at, at + 1.6); const sx = o.enter === 'left' ? -160 : W0 + 160; x = lerp(sx, tx, ease(k)); if (k < 1) { walking = 1; dir = o.enter === 'left' ? 1 : -1; } }
+    if (o.walk_to != null && T >= (o.walk_at ?? at)) { const t0 = o.walk_at ?? at, k = prog(T, t0, t0 + 1.6), x2 = clamp(+o.walk_to, .05, .95) * W0; x = lerp(tx, x2, ease(k)); if (k < 1) { walking = 1; dir = x2 > tx ? 1 : -1; } }
+    if (o.exit === 'left' || o.exit === 'right') { const t0 = sc.end - 1.4, k = prog(T, t0, sc.end); if (k > 0) { x = lerp(x, o.exit === 'left' ? -200 : W0 + 200, ease(k)); walking = 1; dir = o.exit === 'left' ? -1 : 1; } }
+    if (o.t === 'man') {
+      const auto = ['point', 'down', 'hip', 'chin', 'up', 'down', 'wave', 'shrug'];
+      const list = Array.isArray(o.poses) && o.poses.length ? o.poses : (o.talk !== false ? [o.pose || 'point'].concat(auto) : [o.pose || 'down']);
+      const lt = Math.max(0, T - at - (walking ? 0 : 0)), per = 2.6, idx = Math.floor(lt / per), fr = (lt % per) / .35;
+      const pA = list[idx % list.length], pB = list[(idx + list.length - 1) % list.length];
+      const look = walking ? .9 * dir : (o.look ?? (tx > W0 / 2 ? -.6 : .6)) + Math.sin(T * .6 + tx) * .15;
+      man(c, x, o.y ? o.y * H0 : fy, o.size ? 480 * o.size : 480, T, { arms: walking ? ['down', 'down'] : [o.left || 'down', pA], armsFrom: idx > 0 && !walking ? [o.left || 'down', pB] : null, blend: fr, face: o.face, talk: o.talk !== false && !walking, look, flip: walking ? dir < 0 : o.flip, walk: walking });
+    } else {
+      const a = o.arms || 'down', lt = T - at, wave = !walking && (Math.floor(lt / 3.1) % 3 === 2);
+      bot(c, x, o.y ? o.y * H0 : fy + 20, (o.size || 1) * .7, T, { face: o.face, arms: wave ? ['down', 'wave'] : [a === 'wave' ? 'down' : a, a], hop: o.hop || walking, look: walking ? dir : (o.look ?? ((tx > W0 / 2 ? -.4 : .4) + Math.sin(T * .8 + tx) * .4)) });
+    }
   }
   for (const o of items) {
     const at = o.at ?? sc.start; if (T < at) continue;
     if (o.t === 'big') { const k = popK(T, at); c.save(); c.translate(W0 / 2, (o.y ?? .3) * H0); c.scale(Math.max(k, .01), Math.max(k, .01)); const lines = wrapLines(c, o.text, 960, o.size || 120); lines.forEach((l, i) => txt(c, l, 0, (i - (lines.length - 1) / 2) * (o.size || 120) * 1.1, o.size || 120, o.color === 'white' ? '#fff' : o.color === 'mint' ? MINT : o.color === 'red' ? '#ff8a66' : MUST, 9, INK)); c.restore(); }
-    if (o.t === 'label') { const [bg, fg] = COLS[o.color] || COLS.white; labelBox(c, o.text, (o.x ?? .5) * W0, (o.y ?? .4) * H0, o.size || 40, bg, fg, popK(T, at), o.rot || 0); }
+    if (o.t === 'label') { const [bg, fg] = COLS[o.color] || COLS.white; labelBox(c, o.text, (o.x ?? .5) * W0, (o.y ?? .4) * H0 + Math.sin(T * 1.8 + (o.x ?? .5) * 9) * 5, o.size || 40, bg, fg, popK(T, at), (o.rot || 0) + Math.sin(T * 1.4 + (o.y ?? .4) * 7) * .02); }
     if (o.t === 'note') noteBox(c, o.lines || [o.text || ''], (o.x ?? .5) * W0, (o.y ?? .38) * H0, o.size || 40, popK(T, at));
     if (o.t === 'cross') { const k = clamp((T - at) / .4); const x = (o.x ?? .5) * W0, y = (o.y ?? .5) * H0, r = (o.size || 1) * 160; stroke(c, [[x - r, y - r], [x - r + 2 * r * k, y - r + 2 * r * k]], 5200, 12, RED); if (k >= 1) stroke(c, [[x + r, y - r], [x - r, y + r]], 5201, 12, RED); }
   }
+  drawFX(c, sc.fx, T);
   c.restore();
   if (sc.dark) { c.fillStyle = `rgba(0,0,0,${sc.dark})`; c.fillRect(0, 0, W0, H0); }
   paper(c);
@@ -555,10 +593,11 @@ const SCHEMA_DOC = `Return ONLY JSON: {"title":string,"warnings":[string],"scene
 You are also the video EDITOR: give every scene "cam" (camera move during the scene) and "trans" (how the scene enters).
 "cam": one of ["none","zoom_in","zoom_out","pan_left","pan_right","pan_up","punch","shake"] — zoom_in for building tension or focusing, zoom_out for reveals, pans for wide places, punch for a sudden fact or shock, shake for danger/explosions/horror; vary them and don't repeat the same cam in consecutive scenes.
 "trans": one of ["fade","flash","wipe","cut"] — fade for time passing or mood shifts, flash for shocking reveals, wipe for topic changes, cut for fast continuation.
+MOTION IS ESSENTIAL — the clip must feel animated, never static: in most scenes a character enters (enter) or walks somewhere (walk_to + walk_at) when the narration moves on; every object should move ("fly","rise","fall","cross","orbit","float","spin","grow" — not "none"); stagger "at" times so something new appears every 2-4 seconds; add a scene "fx" where it fits: one of ["none","rain","snow","embers","bubbles","dust","sparkles","confetti","speed","shooting_stars"] (rain/embers/shooting_stars for drama, sparkles for wonder, speed for fast action, dust for deserts, bubbles for ocean).
 Scenes must cover 0 to DURATION continuously without gaps (scene[i].end == scene[i+1].start), each 5 to 25 seconds, cut at caption boundaries, about one scene per 2-4 captions.
 Item types (x,y are fractions 0..1 of a 1080x1920 portrait frame; the top band y<0.16 is the yellow subtitle bar so never place things there; characters stand on the floor automatically):
-{"t":"man","x":0.2,"pose":"down|point|up|wave|hold|chin|shrug|hip|type","face":"calm|happy|wow|worry|sleep","talk":bool}
-{"t":"bot","x":0.8,"face":"happy|wow|worry|calm|sleep","arms":"down|up|wave|shrug|point","hop":bool}
+{"t":"man","x":0.2,"poses":[3-6 of "down|point|up|wave|hold|chin|shrug|hip|type"],"face":"calm|happy|wow|worry|sleep","talk":bool,"enter":"left|right|none","walk_to":0..1,"walk_at":seconds,"exit":"left|right|none"}  (poses cycle every ~2.6 s while he talks)
+{"t":"bot","x":0.8,"face":"happy|wow|worry|calm|sleep","arms":"down|up|wave|shrug|point","hop":bool,"enter":"left|right|none","walk_to":0..1,"walk_at":seconds}
 {"t":"obj","kind":one of ${JSON.stringify(OBJ_KEYS)},"x":0.5,"y":0.5,"size":0.5..2,"at":seconds,"move":"none|float|fly|cross|rise|fall|orbit|spin|grow","left":"text","right":"text"}  (left/right only for kind "scale")
 {"t":"big","text":"short","y":0.3,"size":90..160,"at":seconds,"color":"yellow|white|mint|red"}  (years, numbers, titles; max 14 chars)
 {"t":"label","text":"short Thai","x":0.5,"y":0.45,"at":seconds,"color":"yellow|white|red|mint|navy","size":32..48}  (max 26 chars)
@@ -662,11 +701,22 @@ function sanitizePlan(p) {
     if (r.x != null) r.x = clamp(+r.x || 0, 0, 1);
     if (r.y != null) r.y = clamp(+r.y || 0, .17, 1);
     if (r.at != null) r.at = +r.at || 0;
+    if (r.walk_to != null) r.walk_to = clamp(+r.walk_to || .5, .05, .95);
+    if (r.walk_at != null) r.walk_at = +r.walk_at || 0;
+    if (r.poses != null) r.poses = Array.isArray(r.poses) ? r.poses.map(String).slice(0, 8) : undefined;
     if (r.size != null) { const v = +r.size || 0; if (TXT[r.t]) r.size = v >= 10 ? clamp(v, TXT[r.t][0], TXT[r.t][1]) : undefined; else r.size = v > 0 ? clamp(v, .2, 3) : undefined; }
     return r;
   };
   const CAMS = ['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'pan_up', 'punch', 'shake'], TRS = ['fade', 'flash', 'wipe', 'cut'];
-  const sc = p.scenes.map(s => ({ start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).slice(0, 12).map(fixItem) })).sort((a, b) => a.start - b.start);
+  const sc = p.scenes.map(s => ({ start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', fx: ['rain', 'snow', 'embers', 'bubbles', 'dust', 'sparkles', 'confetti', 'speed', 'shooting_stars'].includes(s.fx) ? s.fx : 'none', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).slice(0, 12).map(fixItem) })).sort((a, b) => a.start - b.start);
+  sc.forEach((s, i) => {
+    const chars = s.items.filter(o => o.t === 'man' || o.t === 'bot');
+    if (chars.length && !chars.some(o => o.enter || o.walk_to != null)) {
+      const m = chars[i % chars.length];
+      if (i % 2 === 0) m.enter = (m.x ?? .5) < .5 ? 'left' : 'right';
+      else if (s.end - s.start > 6) { m.walk_to = clamp((m.x ?? .5) + ((m.x ?? .5) < .5 ? .12 : -.12), .1, .9); m.walk_at = s.start + (s.end - s.start) * .45; }
+    }
+  });
   sc[0].start = 0; for (let i = 0; i < sc.length - 1; i++) sc[i].end = sc[i + 1].start; sc[sc.length - 1].end = S.dur;
   return { title: String(p.title || 'Doodle clip').slice(0, 80), warnings: (p.warnings || []).map(String).slice(0, 8), scenes: sc.filter(s => s.end > s.start) };
 }
@@ -739,7 +789,7 @@ function alignChars(units, al, dur) {
   let pos = 0; const starts = units.map(u => { const k = norm(u); let idx = flat.indexOf(k.slice(0, 6), pos); if (idx < 0) idx = pos; const t = st[map[Math.min(idx, map.length - 1)]] || 0; pos = idx + k.length; return t; });
   return units.map((u, i) => ({ a: i === 0 ? 0 : Math.max(0, starts[i] - .05), b: i + 1 < units.length ? Math.max(0, starts[i + 1] - .05) : dur, s: u }));
 }
-$('bWrite').addEventListener('click', async () => {
+async function doWrite() {
   const topic = $('topic').value.trim(); if (!topic) { $('wStat').textContent = 'ใส่หัวข้อก่อน'; return; }
   const secs = +$('slen').value, chars = Math.round(secs * 12.3);
   const prompt = `เขียนบทบรรยายภาษาไทยสำหรับคลิปสั้นแนวตั้ง 9:16 เรื่อง: ${topic}\nความยาวเมื่ออ่านออกเสียงประมาณ ${Math.floor(secs / 60)} นาที ${secs % 60} วินาที คือประมาณ ${chars - 150}-${chars} ตัวอักษร (ห้ามยาวเกิน)\nสไตล์: เปิดด้วยฮุกชวนสงสัยภายใน 2 ประโยคแรก เล่าแบบสารคดีเข้าใจง่าย ใช้ข้อเท็จจริงที่ถูกต้องและตรวจสอบได้ (ปี ตัวเลข ชื่อ) แยกข้อเท็จจริงกับสมมติฐานให้ชัด ถ้ายังไม่มีหลักฐานให้บอกตรงๆ ปิดท้ายด้วยคำถามชวนคิด\nรูปแบบ: เขียนเป็นประโยคสั้น บรรทัดละ 1 ประโยค (ไม่เกิน 45 ตัวอักษรต่อบรรทัด) เขียนตัวเลขเป็นตัวเลขอารบิก ไม่มีหัวข้อ ไม่มีอีโมจิ ไม่มีคำอธิบายอื่น ส่งเฉพาะบทพูด`;
@@ -753,8 +803,9 @@ $('bWrite').addEventListener('click', async () => {
     const n = t.replace(/\s/g, '').length; $('wStat').textContent = `ได้บท ${n} ตัวอักษร (ประมาณ ${fmt(n / 12.3)} นาที) แก้ไขได้ในช่องสคริปต์ด้านล่าง`; ready();
   } catch (e) { $('wStat').textContent = 'เขียนบทไม่สำเร็จ: ' + (e.message || e); }
   $('bWrite').disabled = false;
-});
-$('bVoice').addEventListener('click', async () => {
+}
+$('bWrite').addEventListener('click', () => doWrite());
+async function doVoice() {
   const text = $('script').value.trim(); if (!text) { $('wStat').textContent = 'ยังไม่มีสคริปต์'; return; }
   if (IN_CLAUDE) { $('wStat').textContent = 'บน claude.ai เรียก ElevenLabs จากหน้าเว็บไม่ได้ ให้สร้างเสียงที่ elevenlabs.io แล้วอัปโหลด MP3 ในขั้นที่ 1 หรือเปิดไฟล์นี้จากเว็บของคุณเอง'; return; }
   const key = $('kEl').value.trim(); if (!key) { $('wStat').textContent = 'ยังไม่ได้ใส่ ElevenLabs API key'; $('keys').open = true; return; }
@@ -813,10 +864,11 @@ $('bVoice').addEventListener('click', async () => {
     $('wStat').textContent = `สร้างเสียงแล้ว ยาว ${fmt(S.dur)} นาที (โมเดล ${goodModel})` + (S.align ? ' · ซับตรงกับเสียงทุกคำ' : ' · ซับจะเทียบจากจังหวะหยุดของเสียง');
   } catch (e) { $('wStat').textContent = 'สร้างเสียงไม่สำเร็จ: ' + (e.message || e); }
   $('bVoice').disabled = false;
-});
+}
+$('bVoice').addEventListener('click', () => doVoice());
 
 /* ================= captions ================= */
-$('bCaps').addEventListener('click', async () => {
+async function doCaps() {
   $('bCaps').disabled = true; $('cStat').textContent = 'กำลังเขียนแคปชั่น…';
   try {
     const r = await llm(`Write Thai social captions for a short video based on this narration script. Return ONLY JSON {"tiktok":string,"yt_title":string,"yt_desc":string,"facebook":string,"oneliner":string,"pinned":string}. TikTok: hook + 1-2 emojis + 6-7 hashtags. YouTube title ends with #shorts; description 3-4 sentences + 4 hashtags. Facebook Reels: 3-4 short lines + 3 hashtags. One-liner: one punchy line. Pinned comment: starts with 📌, adds a useful fact or caveat and a question to invite comments. Stay factual; if the story is fiction or unproven, say so in the pinned comment.\n\nSCRIPT:\n${$('script').value}`, true, 'default');
@@ -826,7 +878,8 @@ $('bCaps').addEventListener('click', async () => {
     $('cStat').textContent = '';
   } catch (e) { $('cStat').textContent = 'ผิดพลาด: ' + (e.message || e); }
   $('bCaps').disabled = false;
-});
+}
+$('bCaps').addEventListener('click', () => doCaps());
 
 /* ================= time stretch (WSOLA) ================= */
 function stretch(buf, rate) {
@@ -901,7 +954,7 @@ async function exportRealtime(rate, R) {
   if (mime.startsWith('video/webm')) S.filename = S.filename.replace(/\.mp4$/, '.webm');
   return new Blob(parts, { type: mime.split(';')[0] });
 }
-$('bExport').addEventListener('click', async () => {
+async function doExport() {
   stop(); $('bExport').disabled = true; $('bSave').disabled = true; $('outVid').style.display = 'none';
   const md = +$('maxd').value, rate = md && S.dur > md ? S.dur / md : 1, R = +$('res').value;
   $('eStat').textContent = rate > 1 ? `เร่งเสียง ${rate.toFixed(2)} เท่า…` : 'เริ่มส่งออก…'; await tick();
@@ -915,12 +968,43 @@ $('bExport').addEventListener('click', async () => {
     const v = $('outVid'); v.src = URL.createObjectURL(blob); v.style.display = 'block'; $('bSave').disabled = false;
   } catch (e) { $('eStat').textContent = 'ส่งออกไม่สำเร็จ: ' + (e.message || e); }
   $('bExport').disabled = false;
-});
+}
+$('bExport').addEventListener('click', () => doExport());
 $('bSave').addEventListener('click', async () => {
   if (!S.blob) return;
   try { const d = await claude.use('downloads'); if (!d) throw new Error('none'); await d.save({ filename: S.filename, data: S.blob }); $('eStat').textContent = 'บันทึกแล้ว'; }
   catch (e) { $('eStat').textContent = 'บันทึกจากปุ่มนี้ไม่ได้ ให้กดค้างที่วิดีโอด้านล่าง หรือใช้เมนู ⋯ ของวิดีโอเพื่อบันทึก'; }
 });
+
+
+/* ================= one-button auto ================= */
+async function doAuto() {
+  const btn = $('bAuto'); btn.disabled = true;
+  const say = t => { $('wStat').textContent = '⚡ ' + t; };
+  try {
+    if (!$('script').value.trim()) {
+      if (!$('topic').value.trim()) throw new Error('ใส่หัวข้อ หรือวางสคริปต์ก่อน');
+      say('1/5 กำลังเขียนบท…'); await doWrite();
+      if (!$('script').value.trim()) throw new Error($('wStat').textContent);
+    }
+    if (!S.buf || (S.alignText && S.alignText !== $('script').value)) {
+      if (IN_CLAUDE) throw new Error('บน claude.ai สร้างเสียงไม่ได้ ให้อัปโหลด MP3 ในขั้นที่ 1 แล้วกด ⚡ อีกครั้ง');
+      say('2/5 กำลังสร้างเสียง…'); await doVoice();
+      if (!S.buf) throw new Error($('wStat').textContent);
+    }
+    say('3/5 ' + engine() + ' กำลังออกแบบฉากและตัดต่อ…');
+    await buildPlan(true);
+    if (!S.real || !S.plan || S.plan.scenes.length < 2) { say('3/5 ออกแบบด้วย AI ไม่สำเร็จ ใช้แบบอัตโนมัติแทน…'); await buildPlan(false); }
+    if (!S.real) throw new Error($('pStat').textContent);
+    say('4/5 กำลังส่งออกวิดีโอ…'); S.blob = null; await doExport();
+    if (!S.blob) throw new Error($('eStat').textContent);
+    say('5/5 กำลังเขียนแคปชั่น…'); try { await doCaps(); } catch (e) { }
+    say('เสร็จแล้ว! ดูคลิปและกดบันทึกไฟล์ได้ที่ขั้นที่ 4 · แคปชั่นอยู่ในขั้นที่ 5');
+    $('outVid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) { say('หยุดที่ขั้นนี้: ' + (e.message || e)); }
+  btn.disabled = false;
+}
+$('bAuto').addEventListener('click', () => doAuto());
 
 /* ================= idle preview ================= */
 document.fonts.load('700 40px Mali').then(() => {
