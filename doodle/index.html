@@ -68,6 +68,7 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <p class="mut" style="margin-top:0">ใส่หัวข้อแล้วกด ⚡ ปุ่มเดียว ระบบจะเขียนบท ทำเสียง ออกแบบฉาก ตัดต่อ ส่งออก MP4 และเขียนแคปชั่นให้ครบ ถ้ามีไฟล์เสียงกับสคริปต์อยู่แล้ว ใส่ในขั้นที่ 1–2 แล้วกด ⚡ ได้เลย</p>
 <textarea id="topic" style="min-height:80px" placeholder="หัวข้อหรือไอเดียของคลิป เช่น ดาวที่ฝนตกเป็นแก้ว HD 189733b"></textarea>
 <div class="row" style="margin-top:8px">
+<select id="genre"></select>
 <select id="slen"><option value="170" selected>บทยาว ~2:50</option><option value="120">~2:00</option><option value="60">~1:00</option></select>
 <select id="swriter"><option value="gpt" selected>เขียนบทด้วย GPT</option><option value="claude">เขียนบทด้วย Claude</option></select>
 <button class="btn go" id="bAuto">⚡ ทำคลิปอัตโนมัติ</button>
@@ -75,6 +76,10 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <button class="btn alt" id="bVoice">สร้างเสียง ElevenLabs</button>
 </div>
 <div class="status" id="wStat"></div>
+<details id="stylebox" style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">พรอมต์สไตล์ภาพ (Claude ใช้ตอนออกแบบฉาก)</summary>
+<textarea id="stylePrompt" style="min-height:90px;margin-top:6px"></textarea>
+<div class="row" style="margin-top:6px"><button class="btn alt" id="bStyleReset" style="min-height:40px;padding:6px 12px">คืนค่าพรอมต์เดิม</button></div>
+</details>
 <details id="keys" style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">ตั้งค่า API key (เก็บไว้ในเครื่องนี้เท่านั้น)</summary>
 <div style="display:grid;gap:8px;margin-top:8px">
 <label>Claude API key (ใช้ออกแบบฉาก ตัดต่อ และแคปชั่น)<input id="kAnt" type="password" autocomplete="off" class="kin" placeholder="sk-ant-..."></label>
@@ -670,12 +675,12 @@ async function llm(prompt, json, tier = 'complex') {
 }
 async function planClaude() {
   const capList = S.caps.map(c => `[${c.a.toFixed(1)}-${c.b.toFixed(1)}] ${c.s}`).join('\n');
-  const prompt = `You are the art director for a 9:16 Thai explainer short in a hand-drawn doodle style (curly-haired thin man host + small robot, wobbly ink, watercolor paper). DURATION=${S.dur.toFixed(2)} seconds.\nSubtitles with times:\n${capList}\n\n${SCHEMA_DOC}`;
+  const prompt = `You are the art director for a 9:16 Thai explainer short in a hand-drawn doodle style (curly-haired thin man host + small robot, wobbly ink, watercolor paper).\nThe user's style prompt (follow it): ${$('stylePrompt').value.trim() || DEFAULT_STYLE}\nGenre: ${genre().name}. Genre direction: ${genre().design}\nDURATION=${S.dur.toFixed(2)} seconds.\nSubtitles with times:\n${capList}\n\n${SCHEMA_DOC}`;
   $('pStat').textContent = engine() + ' กำลังออกแบบฉากและตัดต่อ…';
   return await llm(prompt, true, 'complex');
 }
 function planQuick() {
-  const sc = [], caps = S.caps; const bgs = ['room_day', 'room_night', 'space', 'office', 'sky', 'lab'];
+  const sc = [], caps = S.caps; const bgs = ({ space: ['space', 'room_night', 'moon', 'lab', 'sky'], mystery: ['room_night', 'desert', 'city_night', 'space'], horror: ['night_forest', 'room_night', 'city_night'], history: ['paper', 'desert', 'office', 'ocean'], story: ['room_night', 'forest', 'night_forest'], facts: ['room_day', 'office', 'lab', 'sky'], nature: ['forest', 'ocean', 'desert', 'sky'], money: ['office', 'city_night', 'room_day'] })[$('genre').value] || ['room_day', 'room_night', 'space', 'office', 'sky', 'lab'];
   let i = 0, n = 0;
   while (i < caps.length) {
     const j = Math.min(caps.length, i + 3), start = n ? sc[n - 1].end : 0, end = j < caps.length ? caps[j].a : S.dur;
@@ -685,7 +690,7 @@ function planQuick() {
       if (yr && !items.some(o => o.t === 'big')) items.push({ t: 'big', text: yr[1], y: .3, at: caps[k].a });
       else items.push({ t: 'label', text: s.split(/\s+/).slice(0, 3).join(' ').slice(0, 24), x: .5, y: .3 + (k - i) * .1, at: caps[k].a, color: ['yellow', 'white', 'mint'][(k - i) % 3] });
     }
-    sc.push({ start, end, bg: bgs[n % bgs.length], cam: ['zoom_in', 'pan_left', 'zoom_out', 'pan_right'][n % 4], trans: n % 3 === 2 ? 'wipe' : 'fade', items }); i = j; n++;
+    sc.push({ start, end, bg: bgs[n % bgs.length], dark: $('genre').value === 'horror' ? .3 : 0, fx: ({ horror: 'rain', space: 'shooting_stars', facts: 'sparkles', nature: 'dust' })[$('genre').value] || 'none', cam: ['zoom_in', 'pan_left', 'zoom_out', 'pan_right'][n % 4], trans: n % 3 === 2 ? 'wipe' : 'fade', items }); i = j; n++;
   }
   return { title: 'Doodle clip', warnings: [], scenes: sc };
 }
@@ -781,6 +786,22 @@ $('bPlan').addEventListener('click', () => buildPlan(true));
 $('bQuick').addEventListener('click', () => buildPlan(false));
 
 
+/* ================= genres + style prompt ================= */
+const DEFAULT_STYLE = `ทำคลิปแนว doodle แบบคลิปตัวอย่าง (ตัวละครผอมผมหยิก + หุ่นยนต์ตัวเล็ก เส้นหมึกสั่น พื้นกระดาษสีน้ำ แคปชั่นแถบเหลืองด้านบน)`;
+const GENRES = {
+  space: { name: 'อวกาศ / วิทยาศาสตร์', write: 'สารคดีวิทยาศาสตร์ตื่นเต้นแต่แม่นยำ ใส่ตัวเลข ปี และชื่อภารกิจจริง', design: 'Prefer space, moon, sky, lab backgrounds; objects earth/moon/sun/planets/galaxy/blackhole/rocket/satellite/telescope/star; fx sparkles or shooting_stars; cams zoom_in, zoom_out for reveals.' },
+  mystery: { name: 'ปริศนา / ลึกลับ', write: 'เล่าแบบชวนสงสัย มีจุดหักมุม แยกข้อเท็จจริงกับทฤษฎีให้ชัด บอกตรงๆ ว่าอะไรยังไม่มีหลักฐาน', design: 'Mix room_night, city_night, desert, ocean, space; objects qmark, ufo, alien, book, skull, scale (evidence vs theory), chart; scenes slightly dark (dark 0.15-0.3); fx dust or shooting_stars; cams zoom_in, punch on reveals, trans flash on twists.' },
+  horror: { name: 'สยองขวัญ / ผีไทย', write: 'เล่าแบบเรื่องเล่าขนลุก จังหวะช้าแล้วหักมุม ใช้ภาษาพูดชวนขนลุก ถ้าเป็นเรื่องแต่งให้บอกตอนท้ายว่าเป็นเรื่องเล่าตามความเชื่อ', design: 'Use night_forest, room_night, city_night; dark 0.3-0.5; objects ghost, skull, moon, house, tree, qmark, exclaim; fx rain or embers; cams shake and punch at scary moments, slow zoom_in for suspense; trans flash for jump scares, fade otherwise; man face worry/wow, bot face worry.' },
+  history: { name: 'ประวัติศาสตร์', write: 'เล่าเหตุการณ์ตามลำดับเวลา ใส่ปี ชื่อสถานที่ และผลกระทบ ชัดเจนเข้าใจง่าย', design: 'Use paper, desert, ocean, office, city_night; objects book, ship, house, money, clock, scale, chart; big text for years; fx dust; cams pan_left/pan_right through time, trans wipe between eras.' },
+  story: { name: 'เรื่องเล่า (ตาเล่าให้ฟัง)', write: 'เล่าแบบผู้เฒ่าเล่าให้หลานฟัง อบอุ่น มีบทพูดของตัวละคร ภาษาพูดเป็นกันเอง', design: 'Warm settings: room_night, forest, night_forest, house; man is the storyteller often sitting still with chin/wave poses, bot listens; objects house, tree, moon, heart, book, lightbulb; fx sparkles; gentle cams zoom_in, trans fade.' },
+  facts: { name: 'รู้หรือไม่ / ความรู้รอบตัว', write: 'จังหวะเร็ว สนุก ข้อเท็จจริงน่าทึ่งทีละข้อ ภาษาง่าย มีมุกเล็กน้อย', design: 'Bright: room_day, office, lab, sky; many labels and big numbers; objects lightbulb, chart_up, chart_down, money, heart, book, qmark, exclaim; fx confetti or sparkles; cams punch and pan, trans cut and wipe; energetic poses, bot hops.' },
+  nature: { name: 'ธรรมชาติ / สัตว์ / โลก', write: 'สารคดีธรรมชาติ บรรยายภาพชัด ใส่ข้อมูลน่าทึ่งที่ตรวจสอบได้', design: 'Use forest, ocean, desert, sky, night_forest; objects tree, earth, sun, moon, ship, heart; fx bubbles (ocean), dust (desert), rain, snow; cams pan_left/pan_right and zoom_out reveals.' },
+  money: { name: 'ธุรกิจ / การเงิน', write: 'อธิบายแนวคิดการเงินหรือธุรกิจให้เข้าใจง่าย มีตัวอย่างตัวเลข ไม่ชี้นำการลงทุน', design: 'Use office, city_night, room_day; objects money, chart_up, chart_down, scale, house, car, lightbulb; big numbers; fx confetti for wins; cams punch on numbers.' },
+};
+{ const g = $('genre'); g.innerHTML = Object.entries(GENRES).map(([k, v]) => `<option value="${k}">แนว: ${esc(v.name)}</option>`).join(''); try { const v = localStorage.getItem('dcs_genre'); if (v && GENRES[v]) g.value = v; } catch (e) { } g.addEventListener('change', () => { try { localStorage.setItem('dcs_genre', g.value); } catch (e) { } }); }
+{ const sp = $('stylePrompt'); let v = ''; try { v = localStorage.getItem('dcs_style') || ''; } catch (e) { } sp.value = v || DEFAULT_STYLE; sp.addEventListener('input', () => { try { localStorage.setItem('dcs_style', sp.value); } catch (e) { } }); $('bStyleReset').addEventListener('click', () => { sp.value = DEFAULT_STYLE; try { localStorage.removeItem('dcs_style'); } catch (e) { } }); }
+const genre = () => GENRES[$('genre').value] || GENRES.space;
+
 /* ================= write script + ElevenLabs voice ================= */
 function alignChars(units, al, dur) {
   const chars = al.characters, st = al.character_start_times_seconds; const full = chars.join('');
@@ -792,7 +813,7 @@ function alignChars(units, al, dur) {
 async function doWrite() {
   const topic = $('topic').value.trim(); if (!topic) { $('wStat').textContent = 'ใส่หัวข้อก่อน'; return; }
   const secs = +$('slen').value, chars = Math.round(secs * 12.3);
-  const prompt = `เขียนบทบรรยายภาษาไทยสำหรับคลิปสั้นแนวตั้ง 9:16 เรื่อง: ${topic}\nความยาวเมื่ออ่านออกเสียงประมาณ ${Math.floor(secs / 60)} นาที ${secs % 60} วินาที คือประมาณ ${chars - 150}-${chars} ตัวอักษร (ห้ามยาวเกิน)\nสไตล์: เปิดด้วยฮุกชวนสงสัยภายใน 2 ประโยคแรก เล่าแบบสารคดีเข้าใจง่าย ใช้ข้อเท็จจริงที่ถูกต้องและตรวจสอบได้ (ปี ตัวเลข ชื่อ) แยกข้อเท็จจริงกับสมมติฐานให้ชัด ถ้ายังไม่มีหลักฐานให้บอกตรงๆ ปิดท้ายด้วยคำถามชวนคิด\nรูปแบบ: เขียนเป็นประโยคสั้น บรรทัดละ 1 ประโยค (ไม่เกิน 45 ตัวอักษรต่อบรรทัด) เขียนตัวเลขเป็นตัวเลขอารบิก ไม่มีหัวข้อ ไม่มีอีโมจิ ไม่มีคำอธิบายอื่น ส่งเฉพาะบทพูด`;
+  const prompt = `เขียนบทบรรยายภาษาไทยสำหรับคลิปสั้นแนวตั้ง 9:16 เรื่อง: ${topic}\nความยาวเมื่ออ่านออกเสียงประมาณ ${Math.floor(secs / 60)} นาที ${secs % 60} วินาที คือประมาณ ${chars - 150}-${chars} ตัวอักษร (ห้ามยาวเกิน)\nแนวเรื่อง: ${genre().name} — ${genre().write}\nสไตล์: เปิดด้วยฮุกชวนสงสัยภายใน 2 ประโยคแรก เล่าเข้าใจง่าย ใช้ข้อเท็จจริงที่ถูกต้องและตรวจสอบได้ (ปี ตัวเลข ชื่อ) แยกข้อเท็จจริงกับสมมติฐานให้ชัด ถ้ายังไม่มีหลักฐานให้บอกตรงๆ ปิดท้ายด้วยคำถามชวนคิด\nรูปแบบ: เขียนเป็นประโยคสั้น บรรทัดละ 1 ประโยค (ไม่เกิน 45 ตัวอักษรต่อบรรทัด) เขียนตัวเลขเป็นตัวเลขอารบิก ไม่มีหัวข้อ ไม่มีอีโมจิ ไม่มีคำอธิบายอื่น ส่งเฉพาะบทพูด`;
   $('bWrite').disabled = true; $('wStat').textContent = 'กำลังเขียนบท…';
   try {
     let t;
@@ -871,7 +892,7 @@ $('bVoice').addEventListener('click', () => doVoice());
 async function doCaps() {
   $('bCaps').disabled = true; $('cStat').textContent = 'กำลังเขียนแคปชั่น…';
   try {
-    const r = await llm(`Write Thai social captions for a short video based on this narration script. Return ONLY JSON {"tiktok":string,"yt_title":string,"yt_desc":string,"facebook":string,"oneliner":string,"pinned":string}. TikTok: hook + 1-2 emojis + 6-7 hashtags. YouTube title ends with #shorts; description 3-4 sentences + 4 hashtags. Facebook Reels: 3-4 short lines + 3 hashtags. One-liner: one punchy line. Pinned comment: starts with 📌, adds a useful fact or caveat and a question to invite comments. Stay factual; if the story is fiction or unproven, say so in the pinned comment.\n\nSCRIPT:\n${$('script').value}`, true, 'default');
+    const r = await llm(`Write Thai social captions for a short ${genre().name} video based on this narration script. Return ONLY JSON {"tiktok":string,"yt_title":string,"yt_desc":string,"facebook":string,"oneliner":string,"pinned":string}. TikTok: hook + 1-2 emojis + 6-7 hashtags. YouTube title ends with #shorts; description 3-4 sentences + 4 hashtags. Facebook Reels: 3-4 short lines + 3 hashtags. One-liner: one punchy line. Pinned comment: starts with 📌, adds a useful fact or caveat and a question to invite comments. Stay factual; if the story is fiction or unproven, say so in the pinned comment.\n\nSCRIPT:\n${$('script').value}`, true, 'default');
     const items = [['TikTok', r.tiktok], ['YouTube Shorts ชื่อ', r.yt_title], ['YouTube Shorts คำอธิบาย', r.yt_desc], ['Facebook Reels', r.facebook], ['One-liner', r.oneliner], ['คอมเมนต์ปักหมุด', r.pinned]];
     const box = $('caps'); box.innerHTML = '';
     items.forEach(([h, v]) => { const d = document.createElement('div'); d.className = 'it'; const hh = document.createElement('h3'); hh.textContent = h; const b = document.createElement('button'); b.className = 'cp'; b.textContent = 'คัดลอก'; b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(String(v || '')); b.textContent = 'คัดลอกแล้ว'; } catch (e) { b.textContent = 'คัดลอกไม่ได้'; } }); hh.appendChild(b); const pre = document.createElement('pre'); pre.textContent = String(v || ''); d.append(hh, pre); box.appendChild(d); });
