@@ -758,14 +758,14 @@ $('seek').addEventListener('input', e => seekTo(e.target.value / 1000 * S.dur));
 /* ================= inputs ================= */
 function ready() { const ok = S.buf && $('script').value.trim().length > 5; $('bPlan').disabled = !ok; $('bQuick').disabled = !ok; }
 async function takeFile(f, keepAlign) {
-  if (!f) return; if (!keepAlign) S.align = null; stop(); $('audioName').textContent = f.name; $('aStat').textContent = 'กำลังอ่านไฟล์เสียง…';
+  if (!f) return; if (!keepAlign) { S.align = null; S.alignText = null; S.voiceFor = null; } stop(); $('audioName').textContent = f.name; $('aStat').textContent = 'กำลังอ่านไฟล์เสียง…';
   try { S.buf = await loadAudio(f); S.dur = S.buf.duration; S.filename = f.name.replace(/\.[^.]+$/, '') + '_doodle.mp4'; $('aStat').textContent = `ความยาว ${fmt(S.dur)} นาที` + (S.dur > 170 ? ' · ยาวเกิน 2:50 ตอนส่งออกจะเร่งเสียงให้' : ''); }
   catch (e) { $('aStat').textContent = 'อ่านไฟล์เสียงไม่ได้ ลองใช้ไฟล์ MP3'; S.buf = null; }
   ready();
 }
 $('fAudio').addEventListener('change', e => takeFile(e.target.files[0]));
 const drop = $('drop'); drop.addEventListener('dragover', e => e.preventDefault()); drop.addEventListener('drop', e => { e.preventDefault(); takeFile(e.dataTransfer.files[0]); });
-$('script').addEventListener('input', () => { ready(); try { localStorage.setItem('dcs_script', $('script').value); } catch (e) { } });
+$('script').addEventListener('input', () => { if (!$('script').value.trim()) { S.scriptTopic = ''; try { localStorage.removeItem('dcs_scriptTopic'); } catch (e) { } } ready(); try { localStorage.setItem('dcs_script', $('script').value); } catch (e) { } });
 try { const s = localStorage.getItem('dcs_script'); if (s) $('script').value = s; } catch (e) { }
 
 async function buildPlan(useClaude) {
@@ -820,7 +820,7 @@ async function doWrite() {
     if ($('swriter').value === 'gpt' && !IN_CLAUDE) t = await gpt(prompt, false);
     else if (IN_CLAUDE) { const sample = await claude.use('sample'); if (!sample) throw new Error('ใช้ Claude ในหน้านี้ไม่ได้'); t = (await sample(prompt, { modelTier: 'complex' })).text; }
     else t = await claudeAPI(prompt, false);
-    t = t.trim(); $('script').value = t; try { localStorage.setItem('dcs_script', t); } catch (e) { }
+    t = t.trim(); $('script').value = t; S.scriptTopic = topic + '|' + $('genre').value + '|' + secs; try { localStorage.setItem('dcs_script', t); localStorage.setItem('dcs_scriptTopic', S.scriptTopic); } catch (e) { }
     const n = t.replace(/\s/g, '').length; $('wStat').textContent = `ได้บท ${n} ตัวอักษร (ประมาณ ${fmt(n / 12.3)} นาที) แก้ไขได้ในช่องสคริปต์ด้านล่าง`; ready();
   } catch (e) { $('wStat').textContent = 'เขียนบทไม่สำเร็จ: ' + (e.message || e); }
   $('bWrite').disabled = false;
@@ -879,6 +879,7 @@ async function doVoice() {
       aligns.forEach((al, i) => { al.characters.forEach((ch, k) => { chars.push(ch); st.push(al.character_start_times_seconds[k] + offs[i]); }); chars.push('\n'); st.push(offs[i] + bufs[i].duration); });
       S.align = { characters: chars, character_start_times_seconds: st }; S.alignText = text;
     } else S.align = null;
+    S.voiceFor = text;
     S.buf = out; S.dur = out.duration; S.filename = 'elevenlabs_doodle.mp4';
     $('audioName').textContent = 'เสียงจาก ElevenLabs'; $('aStat').textContent = `ความยาว ${fmt(S.dur)} นาที` + (S.dur > 170 ? ' · ยาวเกิน 2:50 ตอนส่งออกจะเร่งเสียงให้' : '');
     ready();
@@ -1003,12 +1004,16 @@ async function doAuto() {
   const btn = $('bAuto'); btn.disabled = true;
   const say = t => { $('wStat').textContent = '⚡ ' + t; };
   try {
-    if (!$('script').value.trim()) {
-      if (!$('topic').value.trim()) throw new Error('ใส่หัวข้อ หรือวางสคริปต์ก่อน');
-      say('1/5 กำลังเขียนบท…'); await doWrite();
-      if (!$('script').value.trim()) throw new Error($('wStat').textContent);
-    }
-    if (!S.buf || (S.alignText && S.alignText !== $('script').value)) {
+    const topic = $('topic').value.trim(), want = topic + '|' + $('genre').value + '|' + $('slen').value;
+    if (S.scriptTopic === undefined) { try { S.scriptTopic = localStorage.getItem('dcs_scriptTopic') || ''; } catch (e) { S.scriptTopic = ''; } }
+    if (topic && S.scriptTopic !== want) {
+      // new topic (or new genre/length): always write a fresh script and drop the old voice
+      say('1/5 กำลังเขียนบทใหม่จากหัวข้อ…'); const old = $('script').value; $('script').value = '';
+      await doWrite();
+      if (!$('script').value.trim()) { $('script').value = old; throw new Error($('wStat').textContent); }
+      S.buf = null; S.align = null; S.alignText = null; S.real = false;
+    } else if (!$('script').value.trim()) throw new Error('ใส่หัวข้อ หรือวางสคริปต์ก่อน');
+    if (!S.buf || (S.alignText && S.alignText !== $('script').value) || (S.voiceFor && S.voiceFor !== $('script').value)) {
       if (IN_CLAUDE) throw new Error('บน claude.ai สร้างเสียงไม่ได้ ให้อัปโหลด MP3 ในขั้นที่ 1 แล้วกด ⚡ อีกครั้ง');
       say('2/5 กำลังสร้างเสียง…'); await doVoice();
       if (!S.buf) throw new Error($('wStat').textContent);
