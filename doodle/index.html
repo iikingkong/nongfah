@@ -984,12 +984,21 @@ function stretch(buf, rate) {
 }
 
 /* ================= export ================= */
+async function hasSound(blob) {
+  try {
+    const ac = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 44100, 44100);
+    const ab = await blob.arrayBuffer();
+    const buf = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+    const d = buf.getChannelData(0); let sum = 0, n = 0; for (let i = 0; i < d.length; i += 97) { sum += d[i] * d[i]; n++; }
+    return buf.duration > 1 && Math.sqrt(sum / Math.max(1, n)) > 1e-3;
+  } catch (e) { return false; }
+}
 function wavBlob(buf) {
-  const nch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, n = buf.length, dv = new DataView(new ArrayBuffer(44 + n * nch * 2));
+  const nch = 1, sr = buf.sampleRate, n = buf.length, dv = new DataView(new ArrayBuffer(44 + n * nch * 2));
   const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
   w(0, 'RIFF'); dv.setUint32(4, 36 + n * nch * 2, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, nch, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * nch * 2, true); dv.setUint16(32, nch * 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * nch * 2, true);
-  const ch = []; for (let c = 0; c < nch; c++) ch.push(buf.getChannelData(c));
-  let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < nch; c++) { const v = Math.max(-1, Math.min(1, ch[c][i])); dv.setInt16(o, v < 0 ? v * 32768 : v * 32767, true); o += 2; }
+  const chs = []; for (let c = 0; c < buf.numberOfChannels; c++) chs.push(buf.getChannelData(c));
+  let o = 44; for (let i = 0; i < n; i++) { let v = 0; for (const c of chs) v += c[i]; v = Math.max(-1, Math.min(1, v / chs.length)); dv.setInt16(o, v < 0 ? v * 32768 : v * 32767, true); o += 2; }
   return new Blob([dv.buffer], { type: 'audio/wav' });
 }
 const FFV = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd', FFC = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
@@ -1032,7 +1041,15 @@ async function exportWebCodecs(rate, R) {
   const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: Wd, height: Hd }, ...(aac ? { audio: { codec: 'aac', sampleRate: asr, numberOfChannels: nch } } : {}), fastStart: 'in-memory' });
   let err = null;
   const ve = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => err = e }); ve.configure(vCfg);
-  const ae = aac ? new AudioEncoder({ output: (ch, meta) => muxer.addAudioChunk(ch, meta), error: e => err = e }) : null; if (ae) ae.configure(aCfg);
+  const FI = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350], fi = Math.max(0, FI.indexOf(asr));
+  const asc = new Uint8Array([(2 << 3) | (fi >> 1), ((fi & 1) << 7) | (nch << 3)]);
+  const onAudio = (ch, meta) => {
+    const d = new Uint8Array(ch.byteLength); ch.copyTo(d);
+    let raw = d; if (d.length > 7 && d[0] === 0xFF && (d[1] & 0xF0) === 0xF0) raw = d.subarray((d[1] & 1) ? 7 : 9);
+    const desc = meta && meta.decoderConfig && meta.decoderConfig.description && meta.decoderConfig.description.byteLength ? meta.decoderConfig.description : asc;
+    muxer.addAudioChunk(new EncodedAudioChunk({ type: 'key', timestamp: ch.timestamp, duration: ch.duration || undefined, data: raw }), { decoderConfig: { codec: 'mp4a.40.2', sampleRate: asr, numberOfChannels: nch, description: desc } });
+  };
+  const ae = aac ? new AudioEncoder({ output: onAudio, error: e => err = e }) : null; if (ae) ae.configure(aCfg);
   // audio
   const CH = 1024; if (ae) for (let i = 0; i < aBuf2.length; i += CH) { const n = Math.min(CH, aBuf2.length - i), data = new Float32Array(n * nch); for (let c = 0; c < nch; c++) data.set(aBuf2.getChannelData(c).subarray(i, i + n), c * n); ae.encode(new AudioData({ format: 'f32-planar', sampleRate: asr, numberOfFrames: n, numberOfChannels: nch, timestamp: Math.round(i / asr * 1e6), data })); if (i % (CH * 200) === 0) await tick(); }
   // video
@@ -1047,7 +1064,11 @@ async function exportWebCodecs(rate, R) {
   }
   await ve.flush(); if (ae) await ae.flush(); if (err) throw err; muxer.finalize();
   const vblob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
-  if (aac) { S.audioPath = 'AAC'; return vblob; }
+  if (aac) {
+    $('eStat').textContent = 'กำลังตรวจเสียงในไฟล์…';
+    if (await hasSound(vblob)) { S.audioPath = 'AAC (ตรวจแล้วมีเสียง)'; return vblob; }
+    $('eStat').textContent = 'ไฟล์ยังไม่มีเสียง กำลังใส่เสียงใหม่…';
+  }
   // this browser cannot encode AAC itself: add the sound with ffmpeg (AAC, plays everywhere incl. iPhone Photos)
   $('eStat').textContent = 'กำลังใส่เสียงลงวิดีโอ…';
   const out = await Promise.race([muxWithFFmpeg(vblob, wavBlob(aBuf)), new Promise((_, rj) => setTimeout(() => rj(new Error('ใส่เสียงนานเกินไป')), 240000))]);
@@ -1073,6 +1094,7 @@ async function doExport() {
   stop(); $('bExport').disabled = true; $('bSave').disabled = true; $('outVid').style.display = 'none';
   const md = +$('maxd').value, rate = md && S.dur > md ? S.dur / md : 1, R = +$('res').value;
   $('eStat').textContent = rate > 1 ? `เร่งเสียง ${rate.toFixed(2)} เท่า…` : 'เริ่มส่งออก…'; await tick();
+  { const d = S.buf.getChannelData(0); let q = 0, m = 0; for (let i = 0; i < d.length; i += 101) { q += d[i] * d[i]; m++; } if (Math.sqrt(q / Math.max(1, m)) < 1e-4) { $('eStat').textContent = 'ไฟล์เสียงต้นฉบับเงียบ ลองสร้างเสียงหรืออัปโหลด MP3 ใหม่'; $('bExport').disabled = false; return; } }
   try {
     await document.fonts.load('700 40px Mali');
     let blob = null;
