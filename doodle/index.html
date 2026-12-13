@@ -136,7 +136,7 @@ video{width:100%;border-radius:12px;border:3px solid var(--line);margin-top:10px
 <select id="res"><option value="1080">1080×1920</option><option value="720" selected>720×1280 (เร็วกว่า)</option></select>
 <select id="maxd"><option value="170" selected>ไม่เกิน 2:50</option><option value="0">ไม่เร่งเสียง</option><option value="60">ไม่เกิน 1:00</option></select>
 </div>
-<div class="row" style="margin-top:10px"><button class="btn go" id="bExport" disabled>ส่งออก MP4</button><button class="btn alt" id="bSave" disabled>บันทึกไฟล์</button></div>
+<div class="row" style="margin-top:10px"><button class="btn go" id="bExport" disabled>ส่งออก MP4</button><button class="btn alt" id="bSave" disabled>💾 บันทึกวิดีโอ</button></div>
 <div class="bar"><i id="prog"></i></div>
 <div class="status" id="eStat"></div>
 <video id="outVid" controls playsinline></video>
@@ -996,8 +996,19 @@ async function doExport() {
 $('bExport').addEventListener('click', () => doExport());
 $('bSave').addEventListener('click', async () => {
   if (!S.blob) return;
-  try { const d = await claude.use('downloads'); if (!d) throw new Error('none'); await d.save({ filename: S.filename, data: S.blob }); $('eStat').textContent = 'บันทึกแล้ว'; }
-  catch (e) { $('eStat').textContent = 'บันทึกจากปุ่มนี้ไม่ได้ ให้กดค้างที่วิดีโอด้านล่าง หรือใช้เมนู ⋯ ของวิดีโอเพื่อบันทึก'; }
+  const type = S.blob.type || 'video/mp4', file = new File([S.blob], S.filename, { type });
+  if (IN_CLAUDE) {
+    try { const d = await claude.use('downloads'); if (!d) throw new Error('none'); await d.save({ filename: S.filename, data: S.blob }); $('eStat').textContent = 'บันทึกแล้ว'; return; }
+    catch (e) { $('eStat').textContent = 'บันทึกจากปุ่มนี้ไม่ได้ ให้กดค้างที่วิดีโอด้านล่างแล้วเลือกบันทึก'; return; }
+  }
+  // iPhone / Android: share sheet → "บันทึกวิดีโอ" saves straight to Photos
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: S.filename }); $('eStat').textContent = 'ถ้าเลือก "บันทึกวิดีโอ" คลิปจะอยู่ในแอปรูปภาพ'; return; }
+    catch (e) { if (e.name === 'AbortError') { $('eStat').textContent = 'ยกเลิกการบันทึก'; return; } }
+  }
+  // desktop browsers: normal download
+  const a = document.createElement('a'); a.href = URL.createObjectURL(S.blob); a.download = S.filename; document.body.appendChild(a); a.click(); a.remove();
+  $('eStat').textContent = 'ดาวน์โหลดแล้ว (ดูในโฟลเดอร์ Downloads)';
 });
 
 
@@ -1028,7 +1039,7 @@ async function doAuto() {
     say('4/5 กำลังเรนเดอร์คลิป MP4…'); S.blob = null; await doExport();
     if (!S.blob) throw new Error($('eStat').textContent);
     say('5/5 กำลังเขียนแคปชั่น…'); try { await doCaps(); } catch (e) { }
-    say('เสร็จแล้ว! ดูคลิปและกดบันทึกไฟล์ได้ที่ขั้นที่ 4 · แคปชั่นอยู่ในขั้นที่ 5');
+    say('เสร็จแล้ว! กดปุ่ม 💾 บันทึกวิดีโอ ในขั้นที่ 4 · แคปชั่นอยู่ในขั้นที่ 5');
     $('outVid').scrollIntoView({ behavior: 'smooth', block: 'center' });
   } catch (e) { say('หยุดที่ขั้นนี้: ' + (e.message || e)); }
   btn.disabled = false;
