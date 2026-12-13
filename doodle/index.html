@@ -65,7 +65,7 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 </style>
 <div class="card" id="c0">
 <h2><span class="n">0</span>เขียนบทและสร้างเสียง (ไม่บังคับ)</h2>
-<p class="mut" style="margin-top:0">ใส่หัวข้อแล้วกด ⚡ ปุ่มเดียว ระบบจะเขียนบท ทำเสียง ออกแบบฉาก ตัดต่อ ส่งออก MP4 และเขียนแคปชั่นให้ครบ ถ้ามีไฟล์เสียงกับสคริปต์อยู่แล้ว ใส่ในขั้นที่ 1–2 แล้วกด ⚡ ได้เลย</p>
+<p class="mut" style="margin-top:0">ลำดับของปุ่ม ⚡: GPT เขียนบท → ElevenLabs ทำเสียง → ส่งเสียงให้ Claude ทำคลิปตามพรอมต์ด้านล่าง → เรนเดอร์ MP4 → แคปชั่น ถ้ามีไฟล์เสียงกับสคริปต์อยู่แล้ว ใส่ในขั้นที่ 1–2 แล้วกด ⚡ ได้เลย</p>
 <textarea id="topic" style="min-height:80px" placeholder="หัวข้อหรือไอเดียของคลิป เช่น ดาวที่ฝนตกเป็นแก้ว HD 189733b"></textarea>
 <div class="row" style="margin-top:8px">
 <select id="genre"></select>
@@ -76,7 +76,7 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <button class="btn alt" id="bVoice">สร้างเสียง ElevenLabs</button>
 </div>
 <div class="status" id="wStat"></div>
-<details id="stylebox" style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">พรอมต์สไตล์ภาพ (Claude ใช้ตอนออกแบบฉาก)</summary>
+<details id="stylebox" style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">พรอมต์ที่ส่งให้ Claude ทำคลิป</summary>
 <textarea id="stylePrompt" style="min-height:90px;margin-top:6px"></textarea>
 <div class="row" style="margin-top:6px"><button class="btn alt" id="bStyleReset" style="min-height:40px;padding:6px 12px">คืนค่าพรอมต์เดิม</button></div>
 </details>
@@ -675,7 +675,9 @@ async function llm(prompt, json, tier = 'complex') {
 }
 async function planClaude() {
   const capList = S.caps.map(c => `[${c.a.toFixed(1)}-${c.b.toFixed(1)}] ${c.s}`).join('\n');
-  const prompt = `You are the art director for a 9:16 Thai explainer short in a hand-drawn doodle style (curly-haired thin man host + small robot, wobbly ink, watercolor paper).\nThe user's style prompt (follow it): ${$('stylePrompt').value.trim() || DEFAULT_STYLE}\nGenre: ${genre().name}. Genre direction: ${genre().design}\nDURATION=${S.dur.toFixed(2)} seconds.\nSubtitles with times:\n${capList}\n\n${SCHEMA_DOC}`;
+  const userPrompt = $('stylePrompt').value.trim() || DEFAULT_STYLE;
+  const src = S.align ? 'ElevenLabs voice (timings measured per character, exact)' : 'uploaded MP3 (timings aligned to pauses in the audio)';
+  const prompt = `คำสั่งจากผู้ใช้ (ทำตามนี้เป็นหลัก):\n${userPrompt}\n\nYou are making this clip: a 9:16 Thai short in the hand-drawn doodle style above (thin curly-haired man host + small robot, wobbly ink lines, watercolor paper, yellow caption bar on top — the caption bar is drawn automatically from the subtitles below). You are the director and the editor.\nGenre: ${genre().name}. Genre direction: ${genre().design}\n\nTHE AUDIO FILE: ${src}, total length DURATION=${S.dur.toFixed(2)} seconds. Its narration, line by line with start-end seconds:\n${capList}\n\n${SCHEMA_DOC}`;
   $('pStat').textContent = engine() + ' กำลังออกแบบฉากและตัดต่อ…';
   return await llm(prompt, true, 'complex');
 }
@@ -1008,21 +1010,22 @@ async function doAuto() {
     if (S.scriptTopic === undefined) { try { S.scriptTopic = localStorage.getItem('dcs_scriptTopic') || ''; } catch (e) { S.scriptTopic = ''; } }
     if (topic && S.scriptTopic !== want) {
       // new topic (or new genre/length): always write a fresh script and drop the old voice
-      say('1/5 กำลังเขียนบทใหม่จากหัวข้อ…'); const old = $('script').value; $('script').value = '';
+      if (!IN_CLAUDE && $('kOai').value.trim()) $('swriter').value = 'gpt';
+      say(`1/5 ${$('swriter').value === 'gpt' && !IN_CLAUDE ? 'GPT' : 'Claude'} กำลังเขียนบทจากหัวข้อ…`); const old = $('script').value; $('script').value = '';
       await doWrite();
       if (!$('script').value.trim()) { $('script').value = old; throw new Error($('wStat').textContent); }
       S.buf = null; S.align = null; S.alignText = null; S.real = false;
     } else if (!$('script').value.trim()) throw new Error('ใส่หัวข้อ หรือวางสคริปต์ก่อน');
     if (!S.buf || (S.alignText && S.alignText !== $('script').value) || (S.voiceFor && S.voiceFor !== $('script').value)) {
       if (IN_CLAUDE) throw new Error('บน claude.ai สร้างเสียงไม่ได้ ให้อัปโหลด MP3 ในขั้นที่ 1 แล้วกด ⚡ อีกครั้ง');
-      say('2/5 กำลังสร้างเสียง…'); await doVoice();
+      say('2/5 ElevenLabs กำลังทำเสียงจากบท…'); await doVoice();
       if (!S.buf) throw new Error($('wStat').textContent);
     }
-    say('3/5 ' + engine() + ' กำลังออกแบบฉากและตัดต่อ…');
+    say(`3/5 ส่งเสียงให้ ${engine()} ทำคลิปตามพรอมต์ของคุณ (ออกแบบฉาก + ตัดต่อ)…`);
     await buildPlan(true);
     if (!S.real || !S.plan || S.plan.scenes.length < 2) { say('3/5 ออกแบบด้วย AI ไม่สำเร็จ ใช้แบบอัตโนมัติแทน…'); await buildPlan(false); }
     if (!S.real) throw new Error($('pStat').textContent);
-    say('4/5 กำลังส่งออกวิดีโอ…'); S.blob = null; await doExport();
+    say('4/5 กำลังเรนเดอร์คลิป MP4…'); S.blob = null; await doExport();
     if (!S.blob) throw new Error($('eStat').textContent);
     say('5/5 กำลังเขียนแคปชั่น…'); try { await doCaps(); } catch (e) { }
     say('เสร็จแล้ว! ดูคลิปและกดบันทึกไฟล์ได้ที่ขั้นที่ 4 · แคปชั่นอยู่ในขั้นที่ 5');
