@@ -984,27 +984,57 @@ function stretch(buf, rate) {
 }
 
 /* ================= export ================= */
+function wavBlob(buf) {
+  const nch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, n = buf.length, dv = new DataView(new ArrayBuffer(44 + n * nch * 2));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + n * nch * 2, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, nch, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * nch * 2, true); dv.setUint16(32, nch * 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * nch * 2, true);
+  const ch = []; for (let c = 0; c < nch; c++) ch.push(buf.getChannelData(c));
+  let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < nch; c++) { const v = Math.max(-1, Math.min(1, ch[c][i])); dv.setInt16(o, v < 0 ? v * 32768 : v * 32767, true); o += 2; }
+  return new Blob([dv.buffer], { type: 'audio/wav' });
+}
+const FFV = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd', FFC = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('โหลดสคริปต์ไม่ได้')); document.head.appendChild(s); }); }
+async function blobURL(url, type, label) {
+  const r = await fetch(url); if (!r.ok) throw new Error('โหลด ' + url + ' ไม่ได้');
+  const total = +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader ? r.body.getReader() : null;
+  if (!rd) return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type }));
+  const parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (label) $('eStat').textContent = `${label} ${(got / 1048576).toFixed(1)}${total ? ' / ' + (total / 1048576).toFixed(1) : ''} MB (ครั้งแรกครั้งเดียว)`; }
+  return URL.createObjectURL(new Blob(parts, { type }));
+}
+async function muxWithFFmpeg(vblob, ablob) {
+  if (!S.ff) {
+    if (!window.FFmpegWASM) await loadScript(FFV + '/ffmpeg.js');
+    const ff = new FFmpegWASM.FFmpeg();
+    await ff.load({ classWorkerURL: await blobURL(FFV + '/814.ffmpeg.js', 'text/javascript'), coreURL: await blobURL(FFC.replace('/umd', '/esm') + '/ffmpeg-core.js', 'text/javascript'), wasmURL: await blobURL(FFC.replace('/umd', '/esm') + '/ffmpeg-core.wasm', 'application/wasm', 'กำลังโหลดตัวใส่เสียง') });
+    S.ff = ff;
+  }
+  const ff = S.ff;
+  await ff.writeFile('v.mp4', new Uint8Array(await vblob.arrayBuffer()));
+  await ff.writeFile('a.wav', new Uint8Array(await ablob.arrayBuffer()));
+  $('eStat').textContent = 'กำลังใส่เสียงลงวิดีโอ (AAC)…';
+  const code = await ff.exec(['-i', 'v.mp4', '-i', 'a.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', 'out.mp4']);
+  if (code) throw new Error('ffmpeg ' + code);
+  const data = await ff.readFile('out.mp4');
+  try { await ff.deleteFile('v.mp4'); await ff.deleteFile('a.wav'); await ff.deleteFile('out.mp4'); } catch (e) { }
+  return new Blob([data.buffer], { type: 'video/mp4' });
+}
 const tick = () => new Promise(r => setTimeout(r, 0));
 async function exportWebCodecs(rate, R) {
   const Wd = R === 1080 ? 1080 : 720, Hd = R === 1080 ? 1920 : 1280;
   const aBuf = stretch(S.buf, rate), sr = aBuf.sampleRate, nch = Math.min(2, aBuf.numberOfChannels);
   const vCfgs = ['avc1.640033', 'avc1.640028', 'avc1.4d0033', 'avc1.42e033'].map(codec => ({ codec, width: Wd, height: Hd, bitrate: R === 1080 ? 6e6 : 3.5e6, framerate: FPS }));
   let vCfg = null; for (const c of vCfgs) { try { if ((await VideoEncoder.isConfigSupported(c)).supported) { vCfg = c; break; } } catch (e) { } }
-  let aBuf2 = aBuf, aCfg = { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: nch, bitrate: 160000 }, aMux = 'aac';
-  let aOK = false; try { aOK = (await AudioEncoder.isConfigSupported(aCfg)).supported; } catch (e) { }
-  if (!aOK) {
-    aCfg = { codec: 'opus', sampleRate: 48000, numberOfChannels: nch, bitrate: 128000 }; aMux = 'opus';
-    try { aOK = (await AudioEncoder.isConfigSupported(aCfg)).supported; } catch (e) { }
-    if (aOK && sr !== 48000) { const oac = new OfflineAudioContext(nch, Math.ceil(aBuf.duration * 48000), 48000); const s2 = oac.createBufferSource(); s2.buffer = aBuf; s2.connect(oac.destination); s2.start(); aBuf2 = await oac.startRendering(); }
-  }
-  if (!vCfg || !aOK) throw new Error('nocodec');
+  const aBuf2 = aBuf, aCfg = { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: nch, bitrate: 160000 };
+  let aac = false; try { aac = !!window.AudioEncoder && (await AudioEncoder.isConfigSupported(aCfg)).supported; } catch (e) { }
+  if (!vCfg) throw new Error('nocodec');
   const asr = aCfg.sampleRate;
-  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: Wd, height: Hd }, audio: { codec: aMux, sampleRate: asr, numberOfChannels: nch }, fastStart: 'in-memory' });
+  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: Wd, height: Hd }, ...(aac ? { audio: { codec: 'aac', sampleRate: asr, numberOfChannels: nch } } : {}), fastStart: 'in-memory' });
   let err = null;
   const ve = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => err = e }); ve.configure(vCfg);
-  const ae = new AudioEncoder({ output: (ch, meta) => muxer.addAudioChunk(ch, meta), error: e => err = e }); ae.configure(aCfg);
+  const ae = aac ? new AudioEncoder({ output: (ch, meta) => muxer.addAudioChunk(ch, meta), error: e => err = e }) : null; if (ae) ae.configure(aCfg);
   // audio
-  const CH = 1024; for (let i = 0; i < aBuf2.length; i += CH) { const n = Math.min(CH, aBuf2.length - i), data = new Float32Array(n * nch); for (let c = 0; c < nch; c++) data.set(aBuf2.getChannelData(c).subarray(i, i + n), c * n); ae.encode(new AudioData({ format: 'f32-planar', sampleRate: asr, numberOfFrames: n, numberOfChannels: nch, timestamp: Math.round(i / asr * 1e6), data })); if (i % (CH * 200) === 0) await tick(); }
+  const CH = 1024; if (ae) for (let i = 0; i < aBuf2.length; i += CH) { const n = Math.min(CH, aBuf2.length - i), data = new Float32Array(n * nch); for (let c = 0; c < nch; c++) data.set(aBuf2.getChannelData(c).subarray(i, i + n), c * n); ae.encode(new AudioData({ format: 'f32-planar', sampleRate: asr, numberOfFrames: n, numberOfChannels: nch, timestamp: Math.round(i / asr * 1e6), data })); if (i % (CH * 200) === 0) await tick(); }
   // video
   const oc = document.createElement('canvas'); oc.width = Wd; oc.height = Hd; const c = oc.getContext('2d');
   const outDur = S.dur / rate, nf = Math.ceil(outDur * FPS);
@@ -1015,14 +1045,19 @@ async function exportWebCodecs(rate, R) {
     if (ve.encodeQueueSize > 8) await new Promise(r => { const w = () => ve.encodeQueueSize > 4 ? setTimeout(w, 5) : r(); w(); });
     if (f % 10 === 0) { $('prog').style.width = (f / nf * 100).toFixed(1) + '%'; $('eStat').textContent = `กำลังสร้างวิดีโอ ${Math.round(f / nf * 100)}% (เฟรม ${f}/${nf})`; await tick(); }
   }
-  await ve.flush(); await ae.flush(); if (err) throw err; muxer.finalize();
-  return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  await ve.flush(); if (ae) await ae.flush(); if (err) throw err; muxer.finalize();
+  const vblob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  if (aac) { S.audioPath = 'AAC'; return vblob; }
+  // this browser cannot encode AAC itself: add the sound with ffmpeg (AAC, plays everywhere incl. iPhone Photos)
+  $('eStat').textContent = 'กำลังใส่เสียงลงวิดีโอ…';
+  const out = await Promise.race([muxWithFFmpeg(vblob, wavBlob(aBuf)), new Promise((_, rj) => setTimeout(() => rj(new Error('ใส่เสียงนานเกินไป')), 240000))]);
+  S.audioPath = 'AAC (ffmpeg)'; return out;
 }
 async function exportRealtime(rate, R) {
   const Wd = R === 1080 ? 1080 : 720, Hd = R === 1080 ? 1920 : 1280;
   const oc = document.createElement('canvas'); oc.width = Wd; oc.height = Hd; const c = oc.getContext('2d');
-  const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
-  const dest = ac.createMediaStreamDestination(); const src = ac.createBufferSource(); src.buffer = stretch(S.buf, rate); src.connect(dest); src.connect(ac.destination);
+  const ac = S.unlock || new (window.AudioContext || window.webkitAudioContext)(); S.unlock = null; try { await ac.resume(); } catch (e) { }
+  const dest = ac.createMediaStreamDestination(); const src = ac.createBufferSource(); src.buffer = stretch(S.buf, rate); src.connect(dest); S.audioPath = 'บันทึกแบบเวลาจริง';
   const stream = new MediaStream([...oc.captureStream(FPS).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   const mime = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if (!mime) throw new Error('เบราว์เซอร์นี้บันทึกวิดีโอไม่ได้');
@@ -1041,18 +1076,18 @@ async function doExport() {
   try {
     await document.fonts.load('700 40px Mali');
     let blob = null;
-    if (window.VideoEncoder && window.AudioEncoder && window.Mp4Muxer) { try { blob = await exportWebCodecs(rate, R); } catch (e) { console.warn('webcodecs fallback:', e && e.message); blob = null; } }
+    if (window.VideoEncoder && window.Mp4Muxer) { try { blob = await exportWebCodecs(rate, R); } catch (e) { console.warn('webcodecs fallback:', e && e.message); blob = null; } }
     if (!blob) blob = await exportRealtime(rate, R);
     S.blob = blob; $('prog').style.width = '100%';
     { const topic = $('topic').value.trim(), first = $('script').value.trim().split('\n')[0].slice(0, 60);
       S.histId = await hSave({ ts: Date.now(), title: topic || first || S.filename, topic, genre: genre().name, dur: S.dur / rate, size: blob.size, blob, filename: S.filename, script: $('script').value, scriptTopic: S.scriptTopic || '', caps: null });
       renderHist(); }
-    $('eStat').textContent = `เสร็จแล้ว · ${(blob.size / 1048576).toFixed(1)} MB · ยาว ${fmt(S.dur / rate)}`;
+    $('eStat').textContent = `เสร็จแล้ว · ${(blob.size / 1048576).toFixed(1)} MB · ยาว ${fmt(S.dur / rate)} · เสียง ${S.audioPath || '-'}`;
     const v = $('outVid'); v.src = URL.createObjectURL(blob); v.style.display = 'block'; $('bSave').disabled = false;
   } catch (e) { $('eStat').textContent = 'ส่งออกไม่สำเร็จ: ' + (e.message || e); }
   $('bExport').disabled = false;
 }
-$('bExport').addEventListener('click', () => doExport());
+$('bExport').addEventListener('click', () => { unlockAudio(); doExport(); });
 $('bSave').addEventListener('click', async () => {
   if (!S.blob) return;
   const type = S.blob.type || 'video/mp4', file = new File([S.blob], S.filename, { type });
@@ -1103,7 +1138,8 @@ async function doAuto() {
   } catch (e) { say('หยุดที่ขั้นนี้: ' + (e.message || e)); }
   btn.disabled = false;
 }
-$('bAuto').addEventListener('click', () => doAuto());
+const unlockAudio = () => { try { if (!S.unlock) { S.unlock = new (window.AudioContext || window.webkitAudioContext)(); const b = S.unlock.createBuffer(1, 1, 22050), s0 = S.unlock.createBufferSource(); s0.buffer = b; s0.connect(S.unlock.destination); s0.start(0); S.unlock.resume(); } } catch (e) { } };
+$('bAuto').addEventListener('click', () => { unlockAudio(); doAuto(); });
 
 /* ================= idle preview ================= */
 document.fonts.load('700 40px Mali').then(() => {
