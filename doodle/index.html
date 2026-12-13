@@ -76,7 +76,9 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <div class="status" id="wStat"></div>
 <details id="keys" style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">ตั้งค่า API key (เก็บไว้ในเครื่องนี้เท่านั้น)</summary>
 <div style="display:grid;gap:8px;margin-top:8px">
-<label>OpenAI API key<input id="kOai" type="password" autocomplete="off" class="kin"></label>
+<label>Claude API key (ใช้ออกแบบฉาก ตัดต่อ และแคปชั่น)<input id="kAnt" type="password" autocomplete="off" class="kin" placeholder="sk-ant-..."></label>
+<label>โมเดล Claude<input id="mAnt" value="" placeholder="เว้นว่างได้ ระบบเลือกรุ่นล่าสุดให้" class="kin"></label>
+<label>OpenAI API key (ใช้เขียนบท)<input id="kOai" type="password" autocomplete="off" class="kin"></label>
 <label>โมเดล GPT<input id="mGpt" value="" placeholder="เว้นว่างได้ ระบบเลือกรุ่นล่าสุดให้" class="kin"></label>
 <label>ElevenLabs API key<input id="kEl" type="password" autocomplete="off" class="kin"></label>
 <label>Voice ID<input id="vEl" value="pNInz6obpgDQGcFmaJgB" class="kin"></label>
@@ -95,9 +97,9 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <p class="mut">ซับจะตรงที่สุดเมื่อสคริปต์ตรงกับเสียงทุกคำ ถ้าสคริปต์ขึ้นบรรทัดใหม่ตรงจุดที่เสียงเว้นจังหวะ จะช่วยให้แม่นขึ้น</p>
 </div>
 <div class="card">
-<h2><span class="n">3</span>ออกแบบฉาก</h2>
+<h2><span class="n">3</span>ออกแบบฉากและตัดต่อ</h2>
 <div class="row">
-<button class="btn" id="bPlan" disabled>ให้ AI ออกแบบฉาก</button>
+<button class="btn" id="bPlan" disabled>ให้ Claude ออกแบบฉากและตัดต่อ</button>
 <button class="btn alt" id="bQuick" disabled>ออกแบบอัตโนมัติแบบเร็ว</button>
 </div>
 <div class="status" id="pStat"></div>
@@ -459,6 +461,18 @@ function moveXY(o, T, sc) {
 function drawFrame(c, T) {
   BT = T;
   const sc = sceneAt(T);
+  c.save();
+  { const k = ease(prog(T, sc.start, sc.end)), cx = W0 / 2, cy = H0 * .55; let z = 1, dx = 0, dy = 0;
+    switch (sc.cam) {
+      case 'zoom_in': z = 1 + .14 * k; break;
+      case 'zoom_out': z = 1.14 - .14 * k; break;
+      case 'pan_left': z = 1.12; dx = lerp(60, -60, k); break;
+      case 'pan_right': z = 1.12; dx = lerp(-60, 60, k); break;
+      case 'pan_up': z = 1.12; dy = lerp(70, -70, k); break;
+      case 'punch': { const p = Math.max(0, 1 - (T - sc.start) / .5); z = 1.06 + .12 * p; break; }
+      case 'shake': { z = 1.05; const a = 7 * (1 - prog(T, sc.start, sc.start + 2.5)) + 3; dx = Math.sin(T * 41) * a; dy = Math.cos(T * 37) * a; break; }
+    }
+    if (z !== 1 || dx || dy) { c.translate(cx + dx, cy + dy); c.scale(z, z); c.translate(-cx, -cy); } }
   (BG[sc.bg] || BG.paper)(c);
   const fy = FLOOR_Y[sc.bg] || 1620;
   const items = sc.items || [];
@@ -483,10 +497,16 @@ function drawFrame(c, T) {
     if (o.t === 'note') noteBox(c, o.lines || [o.text || ''], (o.x ?? .5) * W0, (o.y ?? .38) * H0, o.size || 40, popK(T, at));
     if (o.t === 'cross') { const k = clamp((T - at) / .4); const x = (o.x ?? .5) * W0, y = (o.y ?? .5) * H0, r = (o.size || 1) * 160; stroke(c, [[x - r, y - r], [x - r + 2 * r * k, y - r + 2 * r * k]], 5200, 12, RED); if (k >= 1) stroke(c, [[x + r, y - r], [x - r, y + r]], 5201, 12, RED); }
   }
+  c.restore();
   if (sc.dark) { c.fillStyle = `rgba(0,0,0,${sc.dark})`; c.fillRect(0, 0, W0, H0); }
   paper(c);
   // scene fade-in
-  const fi = 1 - clamp((T - sc.start) / .45); if (fi > 0 && sc.start > 0) { c.fillStyle = `rgba(8,10,16,${fi})`; c.fillRect(0, 0, W0, H0); }
+  if (sc.start > 0) {
+    const lt = T - sc.start, tr = sc.trans || 'fade';
+    if (tr === 'fade') { const fi = 1 - clamp(lt / .45); if (fi > 0) { c.fillStyle = `rgba(8,10,16,${fi})`; c.fillRect(0, 0, W0, H0); } }
+    else if (tr === 'flash') { const fi = 1 - clamp(lt / .35); if (fi > 0) { c.fillStyle = `rgba(255,250,235,${fi})`; c.fillRect(0, 0, W0, H0); } }
+    else if (tr === 'wipe') { const k = ease(clamp(lt / .5)); if (k < 1) { c.fillStyle = NAVY; c.fillRect(W0 * k, 0, W0 * (1 - k) + 2, H0); stroke(c, [[W0 * k, -10], [W0 * k, H0 + 10]], 5300, 8); } }
+  }
   const cp = capAt(T); if (cp) topbar(c, cp.s, T, cp.a);
   const fo = prog(T, S.dur - .6, S.dur - .05); if (fo > 0) { c.fillStyle = `rgba(0,0,0,${fo})`; c.fillRect(0, 0, W0, H0); }
 }
@@ -531,7 +551,10 @@ function align(units, pa, dur) {
 }
 
 /* ================= planning ================= */
-const SCHEMA_DOC = `Return ONLY JSON: {"title":string,"warnings":[string],"scenes":[{"start":number,"end":number,"bg":one of ${JSON.stringify(BG_KEYS)},"dark":0..0.6 optional,"items":[...]}]}
+const SCHEMA_DOC = `Return ONLY JSON: {"title":string,"warnings":[string],"scenes":[{"start":number,"end":number,"bg":one of ${JSON.stringify(BG_KEYS)},"cam":string,"trans":string,"dark":0..0.6 optional,"items":[...]}]}
+You are also the video EDITOR: give every scene "cam" (camera move during the scene) and "trans" (how the scene enters).
+"cam": one of ["none","zoom_in","zoom_out","pan_left","pan_right","pan_up","punch","shake"] — zoom_in for building tension or focusing, zoom_out for reveals, pans for wide places, punch for a sudden fact or shock, shake for danger/explosions/horror; vary them and don't repeat the same cam in consecutive scenes.
+"trans": one of ["fade","flash","wipe","cut"] — fade for time passing or mood shifts, flash for shocking reveals, wipe for topic changes, cut for fast continuation.
 Scenes must cover 0 to DURATION continuously without gaps (scene[i].end == scene[i+1].start), each 5 to 25 seconds, cut at caption boundaries, about one scene per 2-4 captions.
 Item types (x,y are fractions 0..1 of a 1080x1920 portrait frame; the top band y<0.16 is the yellow subtitle bar so never place things there; characters stand on the floor automatically):
 {"t":"man","x":0.2,"pose":"down|point|up|wave|hold|chin|shrug|hip|type","face":"calm|happy|wow|worry|sleep","talk":bool}
@@ -544,9 +567,9 @@ Item types (x,y are fractions 0..1 of a 1080x1920 portrait frame; the top band y
 Rules: every scene has 3-8 items; time each item's "at" to the moment the narration mentions it; keep text Thai, short, never a copy of the subtitle; at most 3 labels visible at once and spread them vertically (y 0.25-0.75) so they don't overlap each other, objects, or characters' heads (characters occupy y>0.55 near their x); use "man" and "bot" in most scenes as the hosts (man usually x 0.2-0.3, bot x 0.75-0.85); use space/moon/sky backgrounds for space topics, night or ghost settings for horror, etc.; real named people must NOT be drawn as characters — show their name on a label instead; use "big" for years and key numbers. In "warnings" (Thai), list factual errors or misspellings you notice in the script (or [] if none).`;
 const IN_CLAUDE = !!window.claude;
 const keyGet = id => { try { return localStorage.getItem('dcs_' + id) || ''; } catch (e) { return ''; } };
-['kOai', 'mGpt', 'kEl', 'vEl', 'mEl'].forEach(id => { const el = $(id), v = keyGet(id); if (v) el.value = v; el.addEventListener('change', () => { try { localStorage.setItem('dcs_' + id, el.value.trim()); } catch (e) { } }); });
+['kAnt', 'mAnt', 'kOai', 'mGpt', 'kEl', 'vEl', 'mEl'].forEach(id => { const el = $(id), v = keyGet(id); if (v) el.value = v; el.addEventListener('change', () => { try { localStorage.setItem('dcs_' + id, el.value.trim()); } catch (e) { } }); });
 $('envNote').textContent = IN_CLAUDE ? 'หมายเหตุ: หน้านี้เปิดอยู่บน claude.ai ซึ่งไม่อนุญาตให้เรียก GPT หรือ ElevenLabs จากหน้าเว็บ ให้เขียนบทด้วย Claude แทน หรือเปิดไฟล์เดียวกันนี้จากเว็บของคุณเองเพื่อใช้ GPT และ ElevenLabs' : 'คีย์ถูกเก็บไว้ในเบราว์เซอร์นี้เท่านั้น';
-if (!IN_CLAUDE) { const o = $('swriter').querySelector('[value=claude]'); o.disabled = true; } else { $('swriter').value = 'claude'; }
+if (IN_CLAUDE) $('swriter').value = 'claude';
 function parseJSON(t) { t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(a >= 0 ? t.slice(a, b + 1) : t); }
 async function pickModel(key) {
   const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + key } });
@@ -578,14 +601,38 @@ async function gpt(prompt, json, retried) {
   }
   const j = await r.json(); const t = j.choices[0].message.content; return json ? parseJSON(t) : t;
 }
+async function pickClaude(key) {
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } });
+    if (!r.ok) return null;
+    const ids = (await r.json()).data.map(m => m.id);
+    return ids.find(id => /opus/.test(id)) || ids.find(id => /sonnet/.test(id)) || ids[0] || null;
+  } catch (e) { return null; }
+}
+async function claudeAPI(prompt, json, retried) {
+  const key = $('kAnt').value.trim(); if (!key) throw new Error('ยังไม่ได้ใส่ Claude API key');
+  let model = $('mAnt').value.trim();
+  if (!model) { model = await pickClaude(key) || 'claude-opus-5-5'; $('mAnt').value = model; try { localStorage.setItem('dcs_mAnt', model); } catch (e) { } }
+  const sys = json ? 'Reply with one valid JSON object only. No markdown, no commentary.' : undefined;
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model, max_tokens: 16000, ...(sys ? { system: sys } : {}), messages: [{ role: 'user', content: prompt }] }) });
+  if (!r.ok) {
+    let m = ''; try { m = (await r.json()).error.message; } catch (e) { }
+    if (!retried && (r.status === 404 || (r.status === 400 && /model/i.test(m)))) { const nm = await pickClaude(key); if (nm && nm !== model) { $('mAnt').value = nm; try { localStorage.setItem('dcs_mAnt', nm); } catch (e) { } return claudeAPI(prompt, json, true); } }
+    throw new Error(`Claude ${r.status}${r.status === 401 ? ' (key ไม่ถูกต้อง)' : r.status === 429 ? ' (ใช้ถี่เกินหรือเกินโควตา)' : r.status === 529 ? ' (เซิร์ฟเวอร์ยุ่ง ลองใหม่)' : ''} ${m}`);
+  }
+  const j = await r.json(); const t = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  return json ? parseJSON(t) : t;
+}
+const engine = () => IN_CLAUDE || $('kAnt').value.trim() ? 'Claude' : 'GPT';
 async function llm(prompt, json, tier = 'complex') {
   if (IN_CLAUDE) { const sample = await claude.use('sample'); if (sample) return json ? await sample.json(prompt, { modelTier: tier }) : (await sample(prompt, { modelTier: tier })).text; }
+  if ($('kAnt').value.trim()) return claudeAPI(prompt, json);
   return gpt(prompt, json);
 }
 async function planClaude() {
   const capList = S.caps.map(c => `[${c.a.toFixed(1)}-${c.b.toFixed(1)}] ${c.s}`).join('\n');
   const prompt = `You are the art director for a 9:16 Thai explainer short in a hand-drawn doodle style (curly-haired thin man host + small robot, wobbly ink, watercolor paper). DURATION=${S.dur.toFixed(2)} seconds.\nSubtitles with times:\n${capList}\n\n${SCHEMA_DOC}`;
-  $('pStat').textContent = (IN_CLAUDE ? 'Claude' : 'GPT') + ' กำลังออกแบบฉาก…';
+  $('pStat').textContent = engine() + ' กำลังออกแบบฉากและตัดต่อ…';
   return await llm(prompt, true, 'complex');
 }
 function planQuick() {
@@ -599,7 +646,7 @@ function planQuick() {
       if (yr && !items.some(o => o.t === 'big')) items.push({ t: 'big', text: yr[1], y: .3, at: caps[k].a });
       else items.push({ t: 'label', text: s.split(/\s+/).slice(0, 3).join(' ').slice(0, 24), x: .5, y: .3 + (k - i) * .1, at: caps[k].a, color: ['yellow', 'white', 'mint'][(k - i) % 3] });
     }
-    sc.push({ start, end, bg: bgs[n % bgs.length], items }); i = j; n++;
+    sc.push({ start, end, bg: bgs[n % bgs.length], cam: ['zoom_in', 'pan_left', 'zoom_out', 'pan_right'][n % 4], trans: n % 3 === 2 ? 'wipe' : 'fade', items }); i = j; n++;
   }
   return { title: 'Doodle clip', warnings: [], scenes: sc };
 }
@@ -618,7 +665,8 @@ function sanitizePlan(p) {
     if (r.size != null) { const v = +r.size || 0; if (TXT[r.t]) r.size = v >= 10 ? clamp(v, TXT[r.t][0], TXT[r.t][1]) : undefined; else r.size = v > 0 ? clamp(v, .2, 3) : undefined; }
     return r;
   };
-  const sc = p.scenes.map(s => ({ start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).slice(0, 12).map(fixItem) })).sort((a, b) => a.start - b.start);
+  const CAMS = ['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'pan_up', 'punch', 'shake'], TRS = ['fade', 'flash', 'wipe', 'cut'];
+  const sc = p.scenes.map(s => ({ start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).slice(0, 12).map(fixItem) })).sort((a, b) => a.start - b.start);
   sc[0].start = 0; for (let i = 0; i < sc.length - 1; i++) sc[i].end = sc[i + 1].start; sc[sc.length - 1].end = S.dur;
   return { title: String(p.title || 'Doodle clip').slice(0, 80), warnings: (p.warnings || []).map(String).slice(0, 8), scenes: sc.filter(s => s.end > s.start) };
 }
@@ -626,7 +674,7 @@ function renderSceneList() {
   const box = $('scList'); box.innerHTML = '';
   S.plan.scenes.forEach((s, i) => {
     const d = document.createElement('div'); d.className = 'sc';
-    const hd = document.createElement('b'); hd.textContent = `ฉาก ${i + 1} · ${fmt(s.start)}–${fmt(s.end)} · ${s.bg}`; d.appendChild(hd);
+    const hd = document.createElement('b'); hd.textContent = `ฉาก ${i + 1} · ${fmt(s.start)}–${fmt(s.end)} · ${s.bg} · กล้อง ${s.cam} · เข้าฉาก ${s.trans}`; d.appendChild(hd);
     s.items.filter(o => o.t === 'label' || o.t === 'big').forEach(o => { const inp = document.createElement('input'); inp.value = o.text || ''; inp.addEventListener('input', () => { o.text = inp.value; draw(); }); d.appendChild(inp); });
     const tt = document.createElement('div'); tt.className = 'tt'; tt.textContent = s.items.filter(o => o.t === 'obj').map(o => o.kind).join(', '); d.appendChild(tt);
     d.addEventListener('click', e => { if (e.target.tagName !== 'INPUT') { seekTo(s.start + .6); } });
@@ -699,7 +747,8 @@ $('bWrite').addEventListener('click', async () => {
   try {
     let t;
     if ($('swriter').value === 'gpt' && !IN_CLAUDE) t = await gpt(prompt, false);
-    else { const sample = IN_CLAUDE ? await claude.use('sample') : null; if (!sample) throw new Error('ใช้ Claude ในหน้านี้ไม่ได้'); t = (await sample(prompt, { modelTier: 'complex' })).text; }
+    else if (IN_CLAUDE) { const sample = await claude.use('sample'); if (!sample) throw new Error('ใช้ Claude ในหน้านี้ไม่ได้'); t = (await sample(prompt, { modelTier: 'complex' })).text; }
+    else t = await claudeAPI(prompt, false);
     t = t.trim(); $('script').value = t; try { localStorage.setItem('dcs_script', t); } catch (e) { }
     const n = t.replace(/\s/g, '').length; $('wStat').textContent = `ได้บท ${n} ตัวอักษร (ประมาณ ${fmt(n / 12.3)} นาที) แก้ไขได้ในช่องสคริปต์ด้านล่าง`; ready();
   } catch (e) { $('wStat').textContent = 'เขียนบทไม่สำเร็จ: ' + (e.message || e); }
