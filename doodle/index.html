@@ -73,6 +73,7 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <p class="mut" style="margin-top:0">ลำดับของปุ่ม ⚡: GPT เขียนบท → ElevenLabs ทำเสียง → ส่งเสียงให้ Claude ทำคลิปตามพรอมต์ด้านล่าง → เรนเดอร์ MP4 → แคปชั่น ถ้ามีไฟล์เสียงกับสคริปต์อยู่แล้ว ใส่ในขั้นที่ 1–2 แล้วกด ⚡ ได้เลย</p>
 <textarea id="topic" style="min-height:80px" placeholder="หัวข้อหรือไอเดียของคลิป เช่น ดาวที่ฝนตกเป็นแก้ว HD 189733b"></textarea>
 <div class="row" style="margin-top:8px">
+<select id="vstyle" title="แนวภาพ"></select>
 <select id="genre"></select>
 <select id="cstyle" title="แนวตัวละคร"></select>
 <select id="slen"><option value="170" selected>บทยาว ~2:50</option><option value="120">~2:00</option><option value="60">~1:00</option></select>
@@ -175,6 +176,16 @@ function mixc(a, b, k) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i
 
 /* ================= doodle primitives ================= */
 let BT = 0; // boil time
+const MODES = {
+  doodle: { amp: 1, lw: 1, paper: true },
+  flat: { amp: 0, lw: .75, ink: '#2b3040' },
+  doc: { amp: 0, lw: .8, noOutline: true, ink: '#262a33', grade: 'doc' },
+  comic: { amp: .5, lw: 1.25, grade: 'vintage', halftone: .16, paper: true, ink: '#231a14' },
+  sticker: { amp: 0, lw: 1.7, sticker: true, ink: '#141a33' },
+  pop: { amp: 0, lw: 1.9, halftone: .13, ink: '#111' },
+  thai: { amp: .3, lw: 1.6, halftone: .12, grade: 'warm', paper: true, ink: '#2a1d12' },
+};
+let RM = MODES.doodle, STK = false;
 function wob(pts, seed, amp = 2, step = 26) {
   const d = [];
   for (let i = 0; i < pts.length - 1; i++) {
@@ -202,6 +213,8 @@ function path(c, p, closed) {
 }
 function ink(c, pts, seed = 0, lw = 5, fill = null, col = INK, a = 1, closed = true, amp = 2) {
   if (!pts.length) return;
+  if (STK) { if (pts.length < 2) return; path(c, pts, closed); c.globalAlpha = a; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = Math.max(lw, 3) * RM.lw + 24; c.strokeStyle = '#fff'; c.stroke(); if (fill && closed) { c.fillStyle = '#fff'; c.fill(); } c.globalAlpha = 1; return; }
+  amp *= RM.amp; if (lw > 0) lw *= RM.lw; if (RM.noOutline && fill) lw = 0; if (RM.ink && col === INK) col = RM.ink;
   let p = wob(closed ? pts.concat([pts[0]]) : pts, seed, amp);
   if (closed) p = p.slice(0, -1);
   c.globalAlpha = a;
@@ -236,6 +249,17 @@ function makePaper() {
   }
   c.putImageData(im, 0, 0); return cv;
 }
+let HT = null;
+function postFX(c) {
+  const M = RM;
+  if (M.grade === 'vintage') { c.save(); c.globalCompositeOperation = 'saturation'; c.fillStyle = 'rgba(128,128,128,.5)'; c.fillRect(0, 0, W0, H0); c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgba(240,214,160,.55)'; c.fillRect(0, 0, W0, H0); c.restore(); }
+  if (M.grade === 'warm') { c.save(); c.globalCompositeOperation = 'saturation'; c.fillStyle = 'rgba(128,128,128,.22)'; c.fillRect(0, 0, W0, H0); c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgba(243,222,178,.5)'; c.fillRect(0, 0, W0, H0); c.restore(); }
+  if (M.grade === 'doc') { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgba(160,178,205,.45)'; c.fillRect(0, 0, W0, H0); c.restore(); const g = c.createRadialGradient(W0 / 2, H0 * .5, H0 * .25, W0 / 2, H0 * .5, H0 * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = g; c.fillRect(0, 0, W0, H0); }
+  if (M.halftone) { if (!HT) { const t = document.createElement('canvas'); t.width = t.height = 14; const x = t.getContext('2d'); x.fillStyle = '#000'; x.beginPath(); x.arc(4, 4, 2.4, 0, 7); x.arc(11, 11, 2.4, 0, 7); x.fill(); HT = c.createPattern(t, 'repeat'); }
+    c.save(); c.globalAlpha = M.halftone; c.globalCompositeOperation = 'multiply'; c.fillStyle = HT; c.fillRect(0, 0, W0, H0); c.restore();
+    const g = c.createRadialGradient(W0 / 2, H0 / 2, H0 * .3, W0 / 2, H0 / 2, H0 * .7); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(60,30,10,.18)'); c.fillStyle = g; c.fillRect(0, 0, W0, H0); }
+  if (M.paper) paper(c);
+}
 function paper(c) { if (!PAPER) PAPER = makePaper(); c.save(); c.globalCompositeOperation = 'multiply'; c.drawImage(PAPER, 0, 0, W0, H0); c.restore(); }
 
 /* ================= backgrounds ================= */
@@ -266,7 +290,96 @@ function ground(c, top, bottom, gy, seed) {
 function hills(c, col, gy, seed) { ink(c, [[-40, gy], [-40, gy - 160], [120, gy - 170], [180, gy - 260], [420, gy - 270], [470, gy - 160], [560, gy - 150], [700, gy - 220], [900, gy - 230], [1000, gy - 130], [1120, gy - 120], [1120, gy]], seed, 4, col); }
 function tree(c, x, y, s, seed) { ink(c, [[x - 14 * s, y], [x + 14 * s, y], [x + 10 * s, y - 120 * s], [x - 10 * s, y - 120 * s]], seed, 4, '#8a6448'); ink(c, ell(x, y - 170 * s, 80 * s, 70 * s, 18), seed + 1, 4, '#4f8a5c'); }
 function building(c, x, w, h, seed, lit) { ink(c, rect(x, 1380 - h, w, h + 20), seed, 4, '#383d61'); const r = rng(seed); for (let j = 0; j < 6; j++) if (r() < .7) ink(c, rect(x + 24 + (j % 2) * (w / 2 - 10), 1380 - h + 40 + Math.floor(j / 2) * 90, 34, 46), seed + 10 + j, 3, lit ? '#fadd80' : '#5a6290'); }
+function thaiRoof(c, cx, by, w, h, col, seed, trim = GOLD) {
+  ink(c, [[cx - w / 2 - 24, by], [cx, by - h], [cx + w / 2 + 24, by]], seed, 5, col);
+  ink(c, [[cx - w / 2 - 24, by], [cx, by - h], [cx + w / 2 + 24, by], [cx + w / 2 + 6, by], [cx, by - h + 26], [cx - w / 2 - 6, by]], seed + 1, 3, trim);
+  stroke(c, [[cx, by - h], [cx + 8, by - h - 34], [cx + 26, by - h - 30]], seed + 2, 6, trim);
+  for (const sg of [-1, 1]) stroke(c, [[cx + sg * (w / 2 + 24), by], [cx + sg * (w / 2 + 38), by - 26]], seed + 3 + sg, 6, trim);
+}
+function thaiHouse(c, x, y, s, seed = 7300) {
+  for (let i = 0; i < 5; i++) stroke(c, [[x + (-160 + i * 80) * s, y], [x + (-160 + i * 80) * s, y - 150 * s]], seed + i, 9 * s, '#5a3b22');
+  ink(c, rect(x - 190 * s, y - 165 * s, 380 * s, 22 * s), seed + 6, 4, '#7a5230');
+  ink(c, rect(x - 165 * s, y - 330 * s, 330 * s, 165 * s), seed + 7, 5, '#b07a43');
+  for (let i = 1; i < 8; i++) stroke(c, [[x + (-165 + i * 41) * s, y - 330 * s], [x + (-165 + i * 41) * s, y - 165 * s]], seed + 10 + i, 2, '#7a5230', .6);
+  ink(c, rect(x - 40 * s, y - 300 * s, 80 * s, 100 * s), seed + 20, 4, '#4a2f1b');
+  thaiRoof(c, x, y - 330 * s, 330 * s, 250 * s, '#8a3b22', seed + 30, '#d9a441');
+}
+function coconut(c, x, y, s, seed = 7400) {
+  const sw = Math.sin(BT * 1.2 + x) * 6 * s;
+  ink(c, [[x - 12 * s, y], [x + 12 * s, y], [x + 40 * s + sw, y - 420 * s], [x + 26 * s + sw, y - 420 * s]], seed, 4, '#8a6448');
+  const tx = x + 33 * s + sw, ty = y - 425 * s;
+  for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * .5 + Math.sin(BT * 1.5 + i) * .04, L = 170 * s, mx = tx + Math.cos(a) * L * .55, my = ty + Math.sin(a) * L * .55 - 20 * s, ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L + 70 * s * Math.abs(Math.cos(a));
+    ink(c, [[tx, ty], [mx - 18 * s * Math.sin(a), my], [ex, ey], [mx + 18 * s * Math.sin(a), my + 14 * s]], seed + 1 + i, 3, i % 2 ? '#4f8a3c' : '#3f7a32'); }
+  for (let i = 0; i < 3; i++) ink(c, ell(tx - 14 * s + i * 14 * s, ty + 18 * s, 12 * s, 12 * s, 10), seed + 10 + i, 3, '#6b5a2a');
+}
+function chedi(c, x, y, s, seed = 7500) {
+  ink(c, rect(x - 120 * s, y - 60 * s, 240 * s, 60 * s), seed, 5, '#e8e2d2');
+  ink(c, rect(x - 90 * s, y - 110 * s, 180 * s, 50 * s), seed + 1, 5, '#e8e2d2');
+  ink(c, ell(x, y - 110 * s, 90 * s, 110 * s, 24, Math.PI, Math.PI * 2).concat([[x + 90 * s, y - 110 * s]]), seed + 2, 5, GOLD);
+  ink(c, [[x - 22 * s, y - 215 * s], [x + 22 * s, y - 215 * s], [x + 4 * s, y - 470 * s], [x - 4 * s, y - 470 * s]], seed + 3, 4, GOLD);
+  for (let i = 0; i < 6; i++) stroke(c, [[x - 18 * s + i * 2 * s, y - 240 * s - i * 30 * s], [x + 18 * s - i * 2 * s, y - 240 * s - i * 30 * s]], seed + 5 + i, 3, '#b8862a');
+  glow(c, x, y - 300 * s, 220 * s, 'rgba(255,220,120,1)', .18);
+}
+function skyG(c, a, b, h = H0) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, W0, h); }
 const BG = {
+  thai_street(c) {
+    skyG(c, '#8fd3f4', '#fbe7b0', 1000); const vx = 540, vy = 900;
+    ink(c, [[-40, H0 + 20], [vx - 40, vy], [vx + 40, vy], [W0 + 40, H0 + 20]], 7600, 4, '#7d7f86');
+    for (let i = 0; i < 6; i++) { const t0 = i / 6, t1 = (i + .6) / 6; stroke(c, [[lerp(vx, vx, t0), lerp(H0, vy, Math.pow(t0, .5))], [vx, lerp(H0, vy, Math.pow(t1, .5))]], 7601 + i, 8 * (1 - t0) + 2, '#f2f2f2'); }
+    const cols = ['#e7a86b', '#9fc7a8', '#e9d27a', '#d98b8b', '#a7b8e0', '#e3c19c'];
+    const signs = ['ร้านข้าว', 'ทองคำ', 'ยาจีน', 'กาแฟ', 'ร้านตัดผม', 'ของชำ'];
+    for (const sd of [-1, 1]) for (let i = 4; i >= 0; i--) {
+      const ta = i / 5, tb = (i + 1) / 5, f = t => Math.pow(t, .7);
+      const X = t => sd < 0 ? lerp(-60, vx - 120, f(t)) : lerp(W0 + 60, vx + 120, f(t)), TOP = t => lerp(260, vy - 230, f(t)), BOT = t => lerp(1560, vy + 40, f(t));
+      const q = [[X(ta), TOP(ta)], [X(tb), TOP(tb)], [X(tb), BOT(tb)], [X(ta), BOT(ta)]];
+      ink(c, q, 7620 + i * 7 + (sd > 0 ? 50 : 0), 4, cols[(i + (sd > 0 ? 3 : 0)) % 6]);
+      for (let r = 1; r < 4; r++) { const k = r / 4; stroke(c, [[X(ta), lerp(TOP(ta), BOT(ta), k)], [X(tb), lerp(TOP(tb), BOT(tb), k)]], 7700 + i * 9 + r + (sd > 0 ? 70 : 0), 3, INK, .5); }
+      const sh = [[X(ta), lerp(TOP(ta), BOT(ta), .78)], [X(tb), lerp(TOP(tb), BOT(tb), .78)], [X(tb), BOT(tb)], [X(ta), BOT(ta)]];
+      ink(c, sh, 7800 + i + (sd > 0 ? 20 : 0), 3, '#8c8f99');
+      if (i === 1 || i === 2) { const q2 = i - 1, mx = (X(ta) + X(tb)) / 2, my = lerp(TOP(ta), BOT(ta), .55), w = Math.abs(X(tb) - X(ta)) * .9, hh = 64 * (1 - q2 * .3); ink(c, rect(mx - w / 2, my - hh / 2, w, hh), 7850 + i + (sd > 0 ? 9 : 0), 4, q2 ? '#fff3c4' : '#d9473a'); txt(c, signs[(i + (sd > 0 ? 2 : 0)) % 6], mx, my, Math.min(40 * (1 - q2 * .3), w / 3.2), q2 ? INK : '#fff'); }
+    }
+    for (let k = 0; k < 3; k++) stroke(c, [[-20, 300 + k * 28], [W0 / 2, 380 + k * 28 + 30], [W0 + 20, 300 + k * 28]], 7900 + k, 3, '#2b2b2b', .8);
+  },
+  thai_village(c) {
+    skyG(c, '#9fd6ec', '#fdf0c8', 1300); ink(c, ell(820, 360, 70, 70, 20), 7950, 4, '#ffd35c');
+    hills(c, '#7fa889', 1300, 7951); wash(c, '#9cc46a', 0, 1300, W0, H0 - 1300); stroke(c, [[-10, 1300], [W0 + 10, 1300]], 7952, 4);
+    for (let i = 0; i < 4; i++) stroke(c, [[-10, 1380 + i * 70], [W0 + 10, 1370 + i * 72]], 7953 + i, 2, '#5f8a3c', .5);
+    thaiHouse(c, 330, 1420, 1.05, 7960); coconut(c, 860, 1450, 1.1, 7990); coconut(c, 70, 1400, .9, 8010);
+    ink(c, [[440, H0 + 10], [540, 1460], [640, 1460], [840, H0 + 10]], 8030, 3, '#d8b77f');
+  },
+  canal_village(c) {
+    skyG(c, '#f6d9a0', '#bfe0e6', 1180); ink(c, ell(260, 420, 80, 80, 20), 8040, 4, '#ffcf66');
+    for (let i = 0; i < 9; i++) ink(c, ell(60 + i * 130, 1180, 110, 90, 16, Math.PI, Math.PI * 2).concat([[170 + i * 130, 1180]]), 8041 + i, 3, i % 2 ? '#4f7a4a' : '#5f8a55');
+    wash(c, '#4f8fa0', 0, 1180, W0, 360);
+    for (let i = 0; i < 9; i++) { const y = 1220 + i * 36, o = (BT * 30 + i * 60) % 220; stroke(c, [[o + i * 20, y], [o + 80 + i * 20, y]], 8060 + i, 3, '#cfe8ef', .7); stroke(c, [[o + 500, y + 10], [o + 590, y + 10]], 8070 + i, 3, '#cfe8ef', .6); }
+    thaiHouse(c, 300, 1330, 1.15, 8080); coconut(c, 900, 1560, 1.05, 8110);
+    ink(c, [[-20, 1540], [W0 + 20, 1530], [W0 + 20, H0 + 20], [-20, H0 + 20]], 8120, 4, '#c9a46a');
+    sampan(c, 720 + Math.sin(BT * .4) * 60, 1420, .9);
+  },
+  rice_field(c) {
+    skyG(c, '#8cc9ef', '#fff2cf', 1150); ink(c, ell(760, 420, 80, 80, 20), 8130, 4, '#ffd35c');
+    ink(c, [[-40, 1150], [160, 900], [360, 1050], [560, 860], [800, 1060], [1000, 920], [1120, 1150]], 8131, 4, '#7d9c8a');
+    for (let i = 0; i < 8; i++) { const y0 = 1150 + Math.pow(i / 8, 1.6) * 770, y1 = 1150 + Math.pow((i + 1) / 8, 1.6) * 770; wash(c, i % 2 ? '#8fc45a' : '#a6d46b', 0, y0, W0, y1 - y0 + 1); stroke(c, [[-10, y1], [W0 + 10, y1]], 8140 + i, 2, '#5f8a3c', .6); }
+    for (let i = -6; i <= 6; i++) stroke(c, [[540 + i * 20, 1150], [540 + i * 260, H0]], 8160 + i, 2, '#5f8a3c', .35);
+    thaiHouse(c, 820, 1240, .45, 8180); coconut(c, 140, 1330, .7, 8200);
+  },
+  thai_temple(c) {
+    skyG(c, '#7fc1ec', '#e9f4f8', 1450); wash(c, '#e6d6b8', 0, 1450, W0, H0 - 1450); stroke(c, [[-10, 1450], [W0 + 10, 1450]], 8220, 4);
+    for (let i = 0; i < 6; i++) stroke(c, [[i * 200 - 40, 1450], [i * 260 - 160, H0]], 8221 + i, 2, INK, .3);
+    ink(c, rect(220, 1080, 520, 370), 8230, 5, '#f4efe4'); for (let i = 0; i < 5; i++) ink(c, rect(250 + i * 110, 1120, 26, 330), 8231 + i, 3, '#e0d2b0');
+    ink(c, [[420, 1450], [420, 1300], [480, 1250], [540, 1300], [540, 1450]], 8240, 4, '#7a3b22');
+    thaiRoof(c, 480, 1080, 560, 200, '#b33a2a', 8250, GOLD); thaiRoof(c, 480, 960, 400, 200, '#2f6b4a', 8260, GOLD); thaiRoof(c, 480, 840, 250, 190, '#b33a2a', 8270, GOLD);
+    chedi(c, 900, 1450, 1.1, 8280); coconut(c, 60, 1460, .9, 8300);
+  },
+  navy_grid(c) {
+    wash(c, '#1d2647'); c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 3; c.beginPath(); for (let x = 0; x <= W0; x += 90) { c.moveTo(x, 0); c.lineTo(x, H0); } for (let y = 0; y <= H0; y += 90) { c.moveTo(0, y); c.lineTo(W0, y); } c.stroke();
+    const r = rng(91); for (let i = 0; i < 18; i++) { const x = r() * W0, y = 300 + r() * 1500, s = 8 + r() * 10, a = .4 + .5 * Math.abs(Math.sin(BT * 1.5 + i)); c.globalAlpha = a; c.fillStyle = ['#ffd86b', '#ff9fc7', '#8fe3ff'][i % 3]; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * .3, y - s * .3); c.lineTo(x + s, y); c.lineTo(x + s * .3, y + s * .3); c.lineTo(x, y + s); c.lineTo(x - s * .3, y + s * .3); c.lineTo(x - s, y); c.lineTo(x - s * .3, y - s * .3); c.fill(); } c.globalAlpha = 1;
+  },
+  sunburst(c) {
+    const cx = 540, cy = 900, n = 28, rot = BT * .04; wash(c, '#e9c27a');
+    c.fillStyle = '#d9a45f'; for (let i = 0; i < n; i += 2) { const a0 = rot + i / n * Math.PI * 2, a1 = rot + (i + 1) / n * Math.PI * 2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a0) * 2400, cy + Math.sin(a0) * 2400); c.lineTo(cx + Math.cos(a1) * 2400, cy + Math.sin(a1) * 2400); c.fill(); }
+    glow(c, cx, cy, 500, 'rgba(255,245,215,1)', .55);
+  },
   room_day(c) { room(c, MUST); windowF(c, 120, 360, 300, 330, false); },
   room_night(c) { room(c, NIGHTC, '#b89e80'); windowF(c, 120, 360, 300, 330, true); },
   office(c) { room(c, '#b3c7b8'); ink(c, rect(560, 380, 420, 300), 980, 6, GREEN); stroke(c, [[600, 460], [900, 460]], 981, 3, '#fff', .7); stroke(c, [[600, 540], [860, 540]], 982, 3, '#fff', .7); },
@@ -282,7 +395,7 @@ const BG = {
   sky(c) { const g = c.createLinearGradient(0, 0, 0, H0); g.addColorStop(0, '#5c99db'); g.addColorStop(1, '#d6ebf5'); c.fillStyle = g; c.fillRect(0, 0, W0, H0); for (let i = 0; i < 4; i++) { const cx = (200 + i * 280 + BT * 12) % (W0 + 300) - 150, cy = 400 + (i % 2) * 300; for (let k = 0; k < 3; k++) ink(c, ell(cx + k * 60 - 60, cy - (k % 2) * 25, 80, 44, 16), 660 + i * 3 + k, 3, '#fff'); } },
 };
 const BG_KEYS = Object.keys(BG);
-const FLOOR_Y = { room_day: 1600, room_night: 1600, office: 1600, lab: 1600, paper: 1620, space: 1640, moon: 1620, desert: 1620, ocean: 1640, city_night: 1620, forest: 1620, night_forest: 1620, sky: 1660 };
+const FLOOR_Y = { thai_street: 1700, thai_village: 1660, canal_village: 1720, rice_field: 1700, thai_temple: 1640, navy_grid: 1640, sunburst: 1660, room_day: 1600, room_night: 1600, office: 1600, lab: 1600, paper: 1620, space: 1640, moon: 1620, desert: 1620, ocean: 1640, city_night: 1620, forest: 1620, night_forest: 1620, sky: 1660 };
 
 /* ================= characters ================= */
 function armPts(sx, sy, pose, u, sd, T) {
@@ -313,6 +426,9 @@ const CSTYLES = {
   bean: { name: 'ตัวกลมป้อม (bean)', leg: .45, torso: 1.05, head: 1, arm: .75, lw: 1.2, body: 'bean', eye: 1.3 },
   shadow: { name: 'เงาดำ (silhouette)', leg: 1, torso: 1, head: 1, arm: 1, lw: 1, body: 'suit', sil: true },
   comic: { name: 'การ์ตูนตัวหนา สีสด', leg: .85, torso: 1, head: 1.3, arm: .9, lw: 2, body: 'suit', eye: 1.5, bright: true },
+  flat: { name: 'หัวกลมขาว ตาจุด (explainer)', leg: 1, torso: .95, head: 1.4, arm: 1, lw: 1.1, body: 'line', eye: .9, noHair: true },
+  real: { name: 'สัดส่วนจริง (documentary)', leg: 1.3, torso: 1.15, head: .72, arm: 1.2, lw: 1, body: 'suit', real: true, eye: .7, noMouth: true },
+  thai: { name: 'การ์ตูนไทยโบราณ', leg: .9, torso: 1, head: 1.2, arm: .95, lw: 1.6, body: 'suit', eye: 1.2 },
 };
 let CSTYLE = 'doodle'; try { CSTYLE = localStorage.getItem('dcs_cstyle') || 'doodle'; } catch (e) { }
 const BRIGHT = ['#ff5d5d', '#3fa7ff', '#ffc93c', '#4cd28a', '#b678ff', '#ff8fc7'];
@@ -320,15 +436,16 @@ function man(c, x, y, h, T, o = {}) {
   const ST = CSTYLES[o.style || CSTYLE] || CSTYLES.doodle;
   const arms = o.arms || ['down', 'down'], face = o.face || 'calm', look = o.look || 0, walk = o.walk || 0, flip = o.flip;
   h *= 1.3; const u = h / 100, L = u / 4.4 * ST.lw, fu = u * ST.head, au = u * ST.arm;
-  const sil = ST.sil, SK = sil ? INK : '#faf7f2';
-  let suit = o.suit || NAVY; if (sil) suit = INK; else if (ST.bright && o.vi != null) suit = BRIGHT[o.vi % BRIGHT.length];
+  const sil = ST.sil, SK = sil ? INK : ST.real ? '#d9a77f' : '#faf7f2', TAN = ST.real ? '#d9a77f' : '#f0d3b0';
+  let suit = o.suit || NAVY; if (o.bare) suit = TAN; if (sil) suit = INK; else if (ST.bright && o.vi != null && !o.bare && !o.sabai) suit = BRIGHT[o.vi % BRIGHT.length];
+  const legCol = ST.real && !sil ? (o.skirt ? TAN : (o.pants || '#3a3f4a')) : INK, armCol = ST.real && !sil ? suit : INK, handCol = ST.real && !sil ? TAN : INK;
   const tie = sil ? 'none' : (o.tie || TERRA), hcol = sil ? INK : (o.hairCol || INK);
   c.save(); if (flip) { c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); }
   if (sil) { c.shadowColor = 'rgba(0,0,0,.0)'; }
   const bob = walk ? Math.sin(T * 7) * u * .8 : Math.sin(T * 2.2 + x) * u * .7, hip = y - 44 * u * ST.leg + bob, sh = hip - 34 * u * ST.torso;
   for (const [sg, sd] of [[-1, 1], [1, 2]]) {
     const sw = Math.sin(T * 7 + (sg < 0 ? 0 : Math.PI)) * 10 * u * walk * ST.leg, fx = x + sg * 6 * u + sw;
-    stroke(c, [[x + sg * 4 * u, hip], [x + sg * 5 * u + sw * .5, hip + 22 * u * ST.leg], [fx, y]], 1200 + sd, 6.5 * L);
+    stroke(c, [[x + sg * 4 * u, hip], [x + sg * 5 * u + sw * .5, hip + 22 * u * ST.leg], [fx, y]], 1200 + sd, (ST.real ? 13 : 6.5) * L, legCol);
     ink(c, ell(fx + 4 * u, y, 7 * u, 3 * u, 10), 1210 + sd, 0, INK);
   }
   if (ST.body === 'line') stroke(c, [[x, sh - 2 * u], [x, hip + 2 * u]], 1220, 6.5 * L);
@@ -336,6 +453,8 @@ function man(c, x, y, h, T, o = {}) {
   else if (o.skirt) ink(c, [[x - 13 * u, sh], [x + 13 * u, sh], [x + 17 * u, hip + 12 * u], [x - 17 * u, hip + 12 * u]], 1220, 5 * L, suit);
   else ink(c, [[x - 13 * u, sh], [x + 13 * u, sh], [x + 10 * u, hip + 4 * u], [x - 10 * u, hip + 4 * u]], 1220, 5 * L, suit);
   if (ST.body === 'suit') {
+    if (o.pants && !o.skirt) ink(c, [[x - 11 * u, hip - 4 * u], [x + 11 * u, hip - 4 * u], [x + 12 * u, hip + 14 * u * ST.leg], [x + 2 * u, hip + 14 * u * ST.leg], [x, hip + 5 * u], [x - 2 * u, hip + 14 * u * ST.leg], [x - 12 * u, hip + 14 * u * ST.leg]], 1223, 4 * L, sil ? INK : o.pants);
+    if (o.sabai && !sil) ink(c, [[x - 13 * u, sh - 1 * u], [x - 3 * u, sh - 1 * u], [x + 12 * u, hip - 6 * u], [x + 10 * u, hip + 3 * u]], 1225, 3 * L, o.sabai);
     if (o.coat) stroke(c, [[x, sh + 2 * u], [x, hip + 2 * u]], 1224, 2 * L);
     if (tie !== 'none') { ink(c, [[x - 5 * u, sh], [x + 5 * u, sh], [x, sh + 12 * u]], 1221, 2.6 * L, '#f5f2eb');
       ink(c, [[x - 2 * u, sh + 3 * u], [x + 2 * u, sh + 3 * u], [x + 2.6 * u, sh + 16 * u], [x, sh + 19 * u], [x - 2.6 * u, sh + 16 * u]], 1222, 2 * L, tie); }
@@ -345,11 +464,11 @@ function man(c, x, y, h, T, o = {}) {
     let p = armPts(x + sd * aw * u, sh + 2 * u, pose, au, sd, T);
     if (o.armsFrom && o.blend < 1) { const q = armPts(x + sd * aw * u, sh + 2 * u, o.armsFrom[k - 1], au, sd, T), b = ease(o.blend); p = p.map((pt, i) => [lerp(q[i][0], pt[0], b), lerp(q[i][1], pt[1], b)]); }
     if (walk && pose === 'down') { const sw = Math.sin(T * 7 + (sd < 0 ? Math.PI : 0)) * 6 * au; p = p.map((pt, i) => i ? [pt[0] + sw * i / 2, pt[1]] : pt); }
-    stroke(c, p, 1230 + k, 5.5 * L); const e = p[p.length - 1]; ink(c, ell(e[0], e[1], 3.2 * u, 2.7 * u, 10), 1240 + k, 0, INK);
+    stroke(c, p, 1230 + k, (ST.real ? 10 : 5.5) * L, armCol); const e = p[p.length - 1]; ink(c, ell(e[0], e[1], 3.2 * u, 2.7 * u, 10), 1240 + k, 0, handCol);
   }
   stroke(c, [[x, sh], [x, sh - 4 * u]], 1250, 5 * L);
   const hr = 10.5 * fu, hx = x + look * 2 * u, hy = sh - 2.5 * u - hr;
-  const hair = o.hair || 'curly';
+  const hair = ST.noHair ? 'none' : (o.hair || 'curly');
   if (hair === 'curly') curly(c, hx, hy, hr);
   else if (hair === 'long') ink(c, [[hx - hr * 1.1, hy + hr * 1.9], [hx - hr * 1.15, hy - hr * .4], [hx - hr * .6, hy - hr * 1.2], [hx + hr * .6, hy - hr * 1.2], [hx + hr * 1.15, hy - hr * .4], [hx + hr * 1.1, hy + hr * 1.9]], 1252, 3, hcol);
   else if (hair === 'bun') { ink(c, ell(hx, hy - hr * 1.15, hr * .45, hr * .4, 14), 1253, 3, hcol); ink(c, ell(hx, hy - hr * .35, hr * 1.02, hr * .85, 18, Math.PI, Math.PI * 2).concat([[hx + hr, hy - hr * .3]]), 1254, 3, hcol); }
@@ -367,6 +486,7 @@ function man(c, x, y, h, T, o = {}) {
   for (const sg of [-1, 1]) { const ex = gx + sg * 4.4 * fu + look * 1.2 * fu; if (face === 'sleep' || blink) stroke(c, [[ex - 1.6 * fu, ey - .6 * fu], [ex + 1.6 * fu, ey - .6 * fu]], 1264 + sg, 2 * L); else { const r = (face === 'wow' ? 1.1 : 1.5) * es; ink(c, ell(ex, ey - fu, r * fu, r * fu * (es > 1.4 ? 1.2 : 1), 8), 1266 + sg, 0, INK); if (es > 1.4) ink(c, ell(ex + .5 * fu, ey - 1.6 * fu, .55 * fu, .55 * fu, 6), 1268 + sg, 0, '#fff', '#fff'); } }
   if (ST.blush) for (const sg of [-1, 1]) { ink(c, ell(gx + sg * 6.6 * fu, ey + 2.6 * fu, 2 * fu, 1.1 * fu, 8), 1269 + sg, 0, '#ff8f8f', INK, .4); }
   const my = ey + 5.6 * fu, talking = o.talk && Math.sin(T * 14) > 0;
+  if (ST.noMouth && face !== 'wow') { c.restore(); return; }
   if (face === 'wow') ink(c, ell(gx, my, 1.8 * fu, 2.2 * fu, 10), 1270, 2 * L, INK);
   else if (face === 'happy' || talking) ink(c, ell(gx, my - .4 * fu, 2.8 * fu, 1.9 * fu, 10, 0, Math.PI), 1271, 2 * L, INK);
   else if (face === 'worry') stroke(c, ell(gx, my + 1.6 * fu, 2.6 * fu, 1.4 * fu, 8, Math.PI * 1.1, Math.PI * 1.9), 1272, 2.2 * L);
@@ -384,6 +504,11 @@ const PEOPLE = {
   worker: { hair: 'short', suit: '#e09a3c', tie: 'none', glasses: false, cap: '#f2c230' },
   pilot: { hair: 'short', suit: '#4e5f78', tie: 'none', glasses: false, cap: '#33415a' },
   villager: { hair: 'bun', suit: '#8a5a3c', tie: 'none', glasses: false, hairCol: '#2b211b' },
+  ayutthaya_man: { hair: 'bun', bare: true, pants: '#b8412f', tie: 'none', glasses: false },
+  ayutthaya_woman: { hair: 'bun', suit: '#7b3b5e', skirt: true, sabai: '#e0a63a', tie: 'none', glasses: false, hairCol: '#1d1510' },
+  monk: { hair: 'bald', suit: '#e58a2c', skirt: true, sabai: '#c8661c', tie: 'none', glasses: false },
+  ancient_soldier: { hair: 'short', suit: '#9c2f2a', pants: '#2c2c2c', cap: '#c9a13b', tie: 'none', glasses: false },
+  vendor: { hair: 'bun', suit: '#3f6e9c', skirt: true, cap: '#d8b56a', tie: 'none', glasses: false },
   ghost_lady: { hair: 'long', suit: '#e9eef2', tie: 'none', glasses: false, skirt: true, hairCol: '#111' },
 };
 function crowd(c, x, y, n, T) { for (let i = 0; i < n; i++) { const k = PEOPLE[['man', 'woman', 'old', 'kid', 'worker'][i % 5]], dx = (i - (n - 1) / 2) * 120; man(c, x + dx, y - (i % 2) * 30, 300 * (k.scale || 1), T + i, { ...k, vi: i, arms: ['down', i % 3 === 0 ? 'up' : 'down'], face: i % 2 ? 'wow' : 'calm', look: Math.sin(T + i) * .5 }); } }
@@ -468,6 +593,9 @@ function dish(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); stroke(c
 function fire(c, x, y, s) { for (let i = 0; i < 3; i++) { const h = (120 - i * 30) * s * (1 + .15 * Math.sin(BT * 9 + i)); ink(c, [[x - (60 - i * 15) * s, y], [x - (40 - i * 10) * s, y - h * .6], [x, y - h], [x + (40 - i * 10) * s, y - h * .6], [x + (60 - i * 15) * s, y]], 9150 + i, 3, ['#f05a28', '#f7a72d', '#ffe066'][i]); } glow(c, x, y - 60 * s, 160 * s, 'rgba(255,140,40,1)', .4); }
 function boat(c, x, y, s) { c.save(); c.translate(x, y + Math.sin(BT * 1.8) * 6); c.scale(s, s); ink(c, [[-200, -20], [200, -20], [160, 40], [-160, 40]], 9160, 5, '#8a6142'); c.restore(); }
 function train(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); for (let i = 0; i < 3; i++) { ink(c, rect(-330 + i * 220, -170, 200, 140), 9170 + i, 5, i ? '#5b7fb3' : TERRA); for (const wx of [-290 + i * 220, -170 + i * 220]) ink(c, ell(wx, -24, 26, 26, 12), 9175 + i * 2 + (wx % 2), 4, '#333'); } c.restore(); }
+function sampan(c, x, y, s) { c.save(); c.translate(x, y + Math.sin(BT * 1.6) * 5); c.scale(s, s); ink(c, [[-220, -30], [220, -40], [180, 20], [-180, 25]], 8400, 5, '#5a3b22'); stroke(c, [[60, -40], [150, -220]], 8401, 6, '#8a6448'); ink(c, [[10, -150], [60, -190], [110, -150]], 8402, 4, '#e0c27a'); ink(c, rect(40, -150, 40, 110), 8403, 4, '#3f6e9c'); ink(c, ell(60, -170, 18, 18, 10), 8404, 3, '#f0d3b0'); for (let i = 0; i < 3; i++) ink(c, ell(-130 + i * 60, -60, 30, 24, 12), 8405 + i, 3, ['#e8573a', '#f2c230', '#6fb34a'][i]); c.restore(); }
+function tuktuk(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); ink(c, [[-220, -60], [-220, -230], [120, -230], [200, -120], [200, -60]], 8420, 5, '#2f6fb3'); ink(c, rect(-240, -270, 380, 40), 8421, 5, '#f2c230'); ink(c, [[120, -220], [190, -125], [120, -125]], 8422, 4, '#bfe3f5'); ink(c, rect(-200, -210, 130, 110), 8423, 3, '#bfe3f5'); for (const wx of [-150, 150]) ink(c, ell(wx, -50, 48, 48, 16), 8424 + wx, 5, '#2b2b2b'); ink(c, ell(205, -100, 12, 16, 8), 8430, 3, '#ffe066'); stroke(c, [[-235, -150], [-280, -150 + Math.sin(BT * 20) * 3]], 8431, 4, INK, .5); c.restore(); }
+function elephant(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); const t = Math.sin(BT * 1.5) * 12; for (const lx of [-110, -50, 60, 120]) ink(c, rect(lx - 22, -120, 44, 120), 8440 + lx, 4, '#8d8f99'); ink(c, ell(0, -190, 170, 110, 24), 8450, 5, '#9a9ca6'); ink(c, ell(150, -250, 80, 75, 20), 8451, 5, '#9a9ca6'); ink(c, ell(110, -240, 45, 65, 16), 8452, 4, '#8d8f99'); stroke(c, [[215, -230], [250, -140], [235 + t, -60], [260 + t, -40]], 8453, 22, '#9a9ca6'); ink(c, ell(170, -270, 8, 8, 8), 8454, 0, INK); stroke(c, [[-165, -200], [-200, -130]], 8455, 6); c.restore(); }
 const OBJ = {
   earth: (c, x, y, s) => earth(c, x, y, 110 * s), moon: (c, x, y, s) => moonO(c, x, y, 110 * s), sun: (c, x, y, s) => sun(c, x, y, 90 * s),
   planet: (c, x, y, s) => planet(c, x, y, 120 * s, '#b380db', 1800), ringplanet: (c, x, y, s) => planet(c, x, y, 100 * s, '#ebd694', 1820, true),
@@ -486,6 +614,7 @@ const OBJ = {
   bird: (c, x, y, s) => { bird(c, x, y, 1.6 * s); bird(c, x + 110 * s, y + 50 * s, 1.2 * s); bird(c, x - 120 * s, y + 70 * s, 1.1 * s); }, fish: (c, x, y, s) => fish(c, x, y, 1.6 * s), whale: (c, x, y, s) => whale(c, x, y, s), dinosaur: (c, x, y, s) => dino(c, x, y, s), phone: (c, x, y, s) => phone(c, x, y, 1.4 * s),
   radio_dish: (c, x, y, s) => dish(c, x, y, 1.6 * s), fire: (c, x, y, s) => fire(c, x, y, 1.8 * s), boat: (c, x, y, s) => boat(c, x, y, s), train: (c, x, y, s) => train(c, x, y, s),
 };
+Object.assign(OBJ, { thai_house: (c, x, y, s) => thaiHouse(c, x, y + 160, .9 * s), coconut_tree: (c, x, y, s) => coconut(c, x, y + 200, .8 * s), chedi: (c, x, y, s) => chedi(c, x, y + 200, .8 * s), tuktuk: (c, x, y, s) => tuktuk(c, x, y + 120, .9 * s), elephant: (c, x, y, s) => elephant(c, x, y + 140, s), sampan: (c, x, y, s) => sampan(c, x, y, s) });
 const OBJ_KEYS = Object.keys(OBJ);
 
 /* ================= text boxes ================= */
@@ -564,6 +693,57 @@ function drawFX(c, fx, T) {
     else if (fx === 'shooting_stars' && i < 4) { const k = ((T * .35 + i * .27) % 1), x = lerp(W0 * (.2 + i * .2), W0 * (.2 + i * .2) - 500, k), y = lerp(200 + i * 120, 700 + i * 120, k); stroke(c, [[x, y], [x + 120, y - 120]], 7500 + i, 4, '#fff6c4', 1 - k); }
   }
 }
+const PHOTOS = {};
+function photoLoad(q) {
+  if (PHOTOS[q]) return PHOTOS[q].p; const rec = { img: null, p: null }; PHOTOS[q] = rec;
+  rec.p = (async () => { try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 9000);
+    const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime&iiurlwidth=640';
+    const j = await (await fetch(u, { signal: ctl.signal })).json();
+    const pages = Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+    for (const pg of pages) { const ii = pg.imageinfo && pg.imageinfo[0]; if (!ii || !/jpeg|png/.test(ii.mime || '')) continue;
+      const img = await new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = ii.thumburl || ii.url; setTimeout(() => res(null), 8000); });
+      if (img) { rec.img = img; try { if (!S.playing && S.real) draw(); } catch (e) { } return img; } }
+  } catch (e) { } return null; })();
+  return rec.p;
+}
+async function loadPhotos(plan) { if (!plan) return; const qs = [...new Set(plan.scenes.flatMap(s => s.items.filter(o => o.t === 'photo' && o.query).map(o => o.query)))]; await Promise.all(qs.map(photoLoad)); }
+const pal = col => (COLS[col] || COLS.yellow);
+const INFO = {
+  stat(c, o, T, at) { const k = popK(T, at), s = o.size || 1, x = (o.x ?? .5) * W0, y = (o.y ?? .4) * H0; if (k <= 0) return; const [bg, fg] = pal(o.color);
+    c.save(); c.translate(x, y); c.scale(k * s, k * s); ink(c, rrect(-210, -120, 420, 240, 34), 9500, 6, bg);
+    let v = String(o.value || ''); const m = v.match(/^([^\d]*)([\d.,]+)(.*)$/); if (m) { const n = parseFloat(m[2].replace(/,/g, '')), cp = ease(clamp((T - at) / .9)), dec = (m[2].split('.')[1] || '').length; v = m[1] + (n * cp).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; }
+    txt(c, v, 0, -30, 96, fg); if (o.text) txt(c, String(o.text).slice(0, 22), 0, 70, 36, fg); c.restore(); },
+  pie(c, o, T, at) { const k = popK(T, at), s = o.size || 1, x = (o.x ?? .5) * W0, y = (o.y ?? .42) * H0; if (k <= 0) return; const p = clamp((+o.pct || 0) / 100) * ease(clamp((T - at) / 1.1)), r = 150;
+    c.save(); c.translate(x, y); c.scale(k * s, k * s); ink(c, ell(0, 0, r, r, 32), 9510, 6, '#ffffff');
+    if (p > 0) { const pts = [[0, 0]]; for (let i = 0; i <= 40; i++) { const a = -Math.PI / 2 + p * Math.PI * 2 * i / 40; pts.push([Math.cos(a) * r, Math.sin(a) * r]); } ink(c, pts, 9511, 4, pal(o.color || 'red')[0]); }
+    txt(c, Math.round(p * 100) + '%', 0, 0, 64, INK, 8, '#fff'); if (o.text) txt(c, String(o.text).slice(0, 22), 0, r + 50, 38, o.dark ? '#fff' : INK, 6, o.dark ? INK : '#fff'); c.restore(); },
+  bars(c, o, T, at) { const vals = (o.values || []).map(Number).filter(v => isFinite(v)).slice(0, 6); if (!vals.length) return; const k = popK(T, at), s = o.size || 1, x = (o.x ?? .5) * W0, y = (o.y ?? .5) * H0; if (k <= 0) return;
+    const mx = Math.max(...vals.map(Math.abs), 1e-9), n = vals.length, bw = Math.min(130, 600 / n - 20), W = n * (bw + 20); c.save(); c.translate(x, y); c.scale(k * s, k * s);
+    ink(c, rrect(-W / 2 - 30, -360, W + 60, 470, 26), 9520, 5, '#ffffffee');
+    vals.forEach((v, i) => { const g = ease(clamp((T - at - i * .12) / .8)), h = 300 * Math.abs(v) / mx * g, bx = -W / 2 + i * (bw + 20) + 10; if (h > 2) ink(c, rect(bx, 20 - h, bw, h), 9521 + i, 4, BRIGHT[i % BRIGHT.length]); txt(c, String(o.values[i]), bx + bw / 2, 20 - h - 26, 30, INK); if (o.labels && o.labels[i]) txt(c, String(o.labels[i]).slice(0, 10), bx + bw / 2, 60, 26, INK); });
+    stroke(c, [[-W / 2 - 10, 22], [W / 2 + 10, 22]], 9530, 4); c.restore(); },
+  badge(c, o, T, at) { const k = popK(T, at), s = o.size || 1, x = (o.x ?? .5) * W0, y = (o.y ?? .45) * H0; if (k <= 0) return; c.save(); c.translate(x, y); c.scale(k * s, k * s); c.rotate(Math.sin(T * 2 + x) * .05);
+    ink(c, ell(0, 0, 135, 135, 30), 9540, 7, pal(o.color || 'mint')[0]); const f = OBJ[o.kind]; if (f) { c.save(); c.scale(.42, .42); f(c, 0, 30, 1, T, o); c.restore(); } c.restore(); if (o.text) labelBox(c, o.text, x, y + 175 * s * k, 34, '#fff', INK, k); },
+  arrow(c, o, T, at) { const k = ease(clamp((T - at) / .6)); if (k <= 0) return; const x1 = (o.x1 ?? .3) * W0, y1 = (o.y1 ?? .5) * H0, x2 = (o.x2 ?? .7) * W0, y2 = (o.y2 ?? .5) * H0, ex = lerp(x1, x2, k), ey = lerp(y1, y2, k), col = pal(o.color || 'red')[0];
+    stroke(c, [[x1, y1], [(x1 + ex) / 2, (y1 + ey) / 2 - 40 * k], [ex, ey]], 9550, 12, col); const a = Math.atan2(ey - y1, ex - x1); ink(c, [[ex + Math.cos(a) * 30, ey + Math.sin(a) * 30], [ex + Math.cos(a + 2.4) * 40, ey + Math.sin(a + 2.4) * 40], [ex + Math.cos(a - 2.4) * 40, ey + Math.sin(a - 2.4) * 40]], 9551, 4, col); },
+  bubble(c, o, T, at) { const k = popK(T, at); if (k <= 0 || !o.text) return; const x = (o.x ?? .5) * W0, y = (o.y ?? .4) * H0, size = o.size || 40; const lines = wrapLines(c, o.text, 620, size); c.font = `700 ${size}px Mali, sans-serif`;
+    const w = Math.max(...lines.map(l => c.measureText(l).width)) + 70, lh = size * 1.3, h = lh * lines.length + 50, td = o.tail === 'right' ? 1 : -1;
+    c.save(); c.translate(x, y); c.scale(k, k); ink(c, rrect(-w / 2, -h / 2, w, h, h / 2.4), 9560, 6, '#fff'); ink(c, [[td * w * .12, h / 2 - 8], [td * w * .32, h / 2 + 70], [td * w * .26, h / 2 - 8]], 9561, 6, '#fff'); wash(c, '#fff', td > 0 ? w * .12 + 4 : -w * .26 + 4, h / 2 - 14, w * .14 - 8, 12);
+    lines.forEach((l, i) => txt(c, l, 0, -h / 2 + 25 + lh * i + lh / 2, size, INK)); c.restore(); },
+  title(c, o, T, at) { const k = popK(T, at); if (k <= 0 || !o.text) return; const y = (o.y ?? .3) * H0, size = o.size || 84, [bg, fg] = pal(o.color || 'yellow'); const lines = wrapLines(c, o.text, 880, size); c.font = `700 ${size}px Mali, sans-serif`;
+    const w = Math.max(...lines.map(l => c.measureText(l).width)) + 90, lh = size * 1.2, h = lh * lines.length + 60; c.save(); c.translate(W0 / 2, y); c.rotate(-.025); c.scale(k, k);
+    ink(c, rect(-w / 2 + 16, -h / 2 + 18, w, h), 9570, 0, '#000000aa'); ink(c, rect(-w / 2, -h / 2, w, h), 9571, 9, bg); lines.forEach((l, i) => txt(c, l, 0, -h / 2 + 30 + lh * i + lh / 2, size, fg)); c.restore(); },
+  photo(c, o, T, at) { const k = popK(T, at); if (k <= 0) return; const s = o.size || 1, x = (o.x ?? .5) * W0, y = (o.y ?? .42) * H0, w = 420, h = 500, rot = o.rot ?? (((x / 97) | 0) % 2 ? .07 : -.06);
+    c.save(); c.translate(x, y); c.rotate(rot + Math.sin(T * 1.1 + x) * .01); c.scale(k * s, k * s);
+    c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(-w / 2 + 14, -h / 2 + 18, w, h); c.fillStyle = '#fbf8f0'; c.fillRect(-w / 2, -h / 2, w, h); c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.25)'; c.strokeRect(-w / 2, -h / 2, w, h);
+    const px = -w / 2 + 24, py = -h / 2 + 24, pw = w - 48, ph = h - 130, rec = o.query ? PHOTOS[o.query] : null; if (o.query && !rec) photoLoad(o.query);
+    c.save(); c.beginPath(); c.rect(px, py, pw, ph); c.clip();
+    if (rec && rec.img) { const im = rec.img, sc2 = Math.max(pw / im.width, ph / im.height), zw = im.width * sc2 * (1 + .04 * clamp((T - at) / 8)), zh = im.height * sc2 * (1 + .04 * clamp((T - at) / 8)); c.drawImage(im, px + (pw - zw) / 2, py + (ph - zh) / 2, zw, zh); }
+    else { c.fillStyle = '#cdbb98'; c.fillRect(px, py, pw, ph); const f = OBJ[o.kind]; if (f) { c.save(); c.translate(0, py + ph / 2); c.scale(.5, .5); f(c, 0, 0, 1, T, o); c.restore(); } else { ink(c, [[px, py + ph], [px + pw * .3, py + ph * .45], [px + pw * .5, py + ph * .7], [px + pw * .75, py + ph * .35], [px + pw, py + ph]], 9580, 3, '#8a7a5c'); } }
+    c.restore(); if (o.caption) txt(c, String(o.caption).slice(0, 28), 0, h / 2 - 55, 32, '#2a2a2a');
+    c.fillStyle = 'rgba(240,226,160,.75)'; c.save(); c.rotate(-.12); c.fillRect(-70, -h / 2 - 22, 140, 44); c.restore(); c.restore(); },
+};
 function drawFrame(c, T) {
   BT = T;
   const sc = sceneAt(T);
@@ -584,7 +764,7 @@ function drawFrame(c, T) {
   const fy = FLOOR_Y[sc.bg] || 1620;
   const items = sc.items || [];
   // objects first, then characters, then text
-  for (const o of items) {
+  const drawObjs = () => { for (const o of items) {
     if (o.t !== 'obj') continue;
     const at = o.at ?? sc.start; if (T < at) continue;
     const k = o.move === 'grow' ? ease(prog(T, at, at + 1.2)) : popK(T, at);
@@ -592,8 +772,8 @@ function drawFrame(c, T) {
     const s = (o.size || 1);
     c.save(); c.translate(x, y); const kk = Math.max(k, .01); c.scale(kk, kk); if (o.move === 'spin') c.rotate(T * .8); else if (o.move !== 'none') c.rotate(Math.sin(T * 1.3 + x) * .05); c.translate(-x, -y);
     f(c, x, y, s, T, o); c.restore();
-  }
-  for (const o of items) {
+  } };
+  const drawChars = () => { for (const o of items) {
     if (o.t === 'crowd') { const at = o.at ?? sc.start; if (T < at) continue; crowd(c, (o.x ?? .5) * W0, o.y ? o.y * H0 : fy, clamp(+o.n || 5, 2, 8), T); continue; }
     if (o.t !== 'man' && o.t !== 'bot' && o.t !== 'person') continue;
     const at = o.at ?? sc.start; if (T < at) continue;
@@ -615,8 +795,12 @@ function drawFrame(c, T) {
       bot(c, x, o.y ? o.y * H0 : fy + 20, (o.size || 1) * .7, T, { face: o.face, arms: wave ? ['down', 'wave'] : [a === 'wave' ? 'down' : a, a], hop: o.hop || walking, look: walking ? dir : (o.look ?? ((tx > W0 / 2 ? -.4 : .4) + Math.sin(T * .8 + tx) * .4)) });
     }
   }
+  };
+  if (RM.sticker) { STK = true; try { drawObjs(); drawChars(); } finally { STK = false; } }
+  drawObjs(); drawChars();
   for (const o of items) {
     const at = o.at ?? sc.start; if (T < at) continue;
+    if (INFO[o.t]) { INFO[o.t](c, o, T, at); continue; }
     if (o.t === 'big') { const k = popK(T, at); c.save(); c.translate(W0 / 2, (o.y ?? .3) * H0); c.scale(Math.max(k, .01), Math.max(k, .01)); const lines = wrapLines(c, o.text, 960, o.size || 120); lines.forEach((l, i) => txt(c, l, 0, (i - (lines.length - 1) / 2) * (o.size || 120) * 1.1, o.size || 120, o.color === 'white' ? '#fff' : o.color === 'mint' ? MINT : o.color === 'red' ? '#ff8a66' : MUST, 9, INK)); c.restore(); }
     if (o.t === 'label') { const [bg, fg] = COLS[o.color] || COLS.white; labelBox(c, o.text, (o.x ?? .5) * W0, (o.y ?? .4) * H0 + Math.sin(T * 1.8 + (o.x ?? .5) * 9) * 5, o.size || 40, bg, fg, popK(T, at), (o.rot || 0) + Math.sin(T * 1.4 + (o.y ?? .4) * 7) * .02); }
     if (o.t === 'note') noteBox(c, o.lines || [o.text || ''], (o.x ?? .5) * W0, (o.y ?? .38) * H0, o.size || 40, popK(T, at));
@@ -625,7 +809,7 @@ function drawFrame(c, T) {
   drawFX(c, sc.fx, T);
   c.restore();
   if (sc.dark) { c.fillStyle = `rgba(0,0,0,${sc.dark})`; c.fillRect(0, 0, W0, H0); }
-  paper(c);
+  postFX(c);
   // scene fade-in
   if (sc.start > 0) {
     const lt = T - sc.start, tr = sc.trans || 'fade';
@@ -691,6 +875,15 @@ Item types (x,y are fractions 0..1 of a 1080x1920 portrait frame; the top band y
 {"t":"label","text":"short Thai","x":0.5,"y":0.45,"at":seconds,"color":"yellow|white|red|mint|navy","size":32..48}  (max 26 chars)
 {"t":"note","lines":["..",".."],"y":0.35,"at":seconds}  (sticky note for caveats like "no evidence")
 {"t":"cross","x":0.5,"y":0.5,"size":1,"at":seconds}  (red X drawn over something wrong)
+INFOGRAPHIC / COMIC items (pop in with motion-graphics animation):
+{"t":"stat","value":"70%","text":"short Thai","x":0.5,"y":0.4,"at":seconds,"color":"yellow|white|mint|red|navy"}  (big number card; numbers count up)
+{"t":"pie","pct":0..100,"text":"short Thai","x":0.5,"y":0.42,"at":seconds,"color":"red|mint|yellow"}
+{"t":"bars","values":[n,n,n],"labels":["..",".."],"x":0.5,"y":0.5,"at":seconds}  (bar chart, 2-6 bars)
+{"t":"badge","kind":object kind,"text":"short","x":0.5,"y":0.45,"at":seconds,"color":"mint|yellow|red|white"}  (icon in a circle)
+{"t":"arrow","x1":0.3,"y1":0.5,"x2":0.7,"y2":0.5,"at":seconds,"color":"red|yellow"}
+{"t":"bubble","text":"speech in Thai","x":0.5,"y":0.42,"at":seconds,"tail":"left|right"}  (speech bubble; put it above the person who speaks; tail points toward them)
+{"t":"title","text":"bold title","y":0.3,"at":seconds,"color":"yellow|white|red|mint"}  (bold title box)
+{"t":"photo","query":"english search words for a real archival photo of a PLACE, OBJECT, ARTIFACT or EVENT (never a portrait of a real person)","caption":"short Thai","kind":fallback object kind,"x":0.5,"y":0.42,"size":0.7..1.2,"at":seconds,"rot":-0.1..0.1}  (polaroid photo from Wikimedia Commons)
 SHOW THE STORY: each scene depicts what the narration is talking about at that moment — a spaceship → the spaceship flying; a person → a "person" of the right kind doing it; a place → that place (background + objects like pyramid, castle, temple, mountain, volcano, cave); animals → the animals. There are NO host/narrator characters: never add a recurring presenter (no curly-haired man, no little robot), even if the user's style text mentions them. KEEP IT CLEAN AND UNCLUTTERED: one clear main subject per scene, plenty of empty paper.
 Rules: every scene has 2-5 items (1 main subject, at most 1 supporting object, 1-2 short labels); time each item's "at" to the moment the narration mentions it; keep text Thai, short, never a copy of the subtitle; at most 3 labels visible at once and spread them vertically (y 0.25-0.75) so they don't overlap each other, objects, or characters' heads (characters occupy y>0.55 near their x);  use space/moon/sky backgrounds for space topics, night or ghost settings for horror, etc.; real named people must NOT be drawn as characters — show their name on a label instead; use "big" for years and key numbers. In "warnings" (Thai), list factual errors or misspellings you notice in the script (or [] if none).`;
 const IN_CLAUDE = !!window.claude;
@@ -761,13 +954,13 @@ async function planClaude() {
   const capList = S.caps.map(c => `[${c.a.toFixed(1)}-${c.b.toFixed(1)}] ${c.s}`).join('\n');
   const userPrompt = $('stylePrompt').value.trim() || DEFAULT_STYLE;
   const src = S.align ? 'ElevenLabs voice (timings measured per character, exact)' : 'uploaded MP3 (timings aligned to pauses in the audio)';
-  const prompt = `คำสั่งจากผู้ใช้ (ทำตามนี้เป็นหลัก):\n${userPrompt}\n\nYou are making this clip: a 9:16 Thai short in the hand-drawn doodle style above (no host characters; wobbly ink lines, watercolor paper, yellow caption bar on top — the caption bar is drawn automatically from the subtitles below). You are the director and the editor.\nGenre: ${genre().name}. Genre direction: ${genre().design}\n\nTHE AUDIO FILE: ${src}, total length DURATION=${S.dur.toFixed(2)} seconds. Its narration, line by line with start-end seconds:\n${capList}\n\n${SCHEMA_DOC}`;
+  const prompt = `คำสั่งจากผู้ใช้ (ทำตามนี้เป็นหลัก):\n${userPrompt}\n\nYou are making this clip: a 9:16 Thai short in the visual style described above (no host characters; the yellow caption bar on top is drawn automatically from the subtitles below). You are the director and the editor.\nGenre: ${genre().name}. Genre direction: ${genre().design}\nVISUAL STYLE PRESET: ${vpre().name}. ${vpre().dir} (This visual style overrides any background suggestions in the genre direction.)\n\nTHE AUDIO FILE: ${src}, total length DURATION=${S.dur.toFixed(2)} seconds. Its narration, line by line with start-end seconds:\n${capList}\n\n${SCHEMA_DOC}`;
   $('pStat').textContent = engine() + ' กำลังออกแบบฉากและตัดต่อ…';
   return await llm(prompt, true, 'complex');
 }
 const KW = [[/ยานอวกาศ|ยาน/, { t: 'obj', kind: 'spaceship', move: 'cross' }], [/จรวด/, { t: 'obj', kind: 'rocket', move: 'rise' }], [/หลุมดำ/, { t: 'obj', kind: 'blackhole' }], [/ดาราจักร|กาแล็กซี/, { t: 'obj', kind: 'galaxy' }], [/ดวงจันทร์/, { t: 'obj', kind: 'moon' }], [/ดวงอาทิตย์/, { t: 'obj', kind: 'sun' }], [/ดาวอังคาร/, { t: 'obj', kind: 'redplanet' }], [/ดาวเคราะห์/, { t: 'obj', kind: 'planet' }], [/โลก/, { t: 'obj', kind: 'earth' }], [/ดาวฤกษ์|ดวงดาว/, { t: 'obj', kind: 'star' }], [/UFO|ยูเอฟโอ|จานบิน/i, { t: 'obj', kind: 'ufo', move: 'cross' }], [/มนุษย์ต่างดาว|เอเลียน/, { t: 'obj', kind: 'alien' }], [/ดาวเทียม/, { t: 'obj', kind: 'satellite', move: 'orbit' }], [/กล้องโทรทรรศน์วิทยุ|สัญญาณ|คลื่นวิทยุ/, { t: 'obj', kind: 'radio_dish' }], [/กล้องโทรทรรศน์/, { t: 'obj', kind: 'telescope' }], [/ผี|วิญญาณ/, { t: 'obj', kind: 'ghost' }], [/เครื่องบิน/, { t: 'obj', kind: 'airplane', move: 'cross' }], [/รถไฟ/, { t: 'obj', kind: 'train', move: 'cross' }], [/เรือ/, { t: 'obj', kind: 'ship' }], [/รถ/, { t: 'obj', kind: 'car', move: 'cross' }], [/ภูเขาไฟ/, { t: 'obj', kind: 'volcano' }], [/ภูเขา/, { t: 'obj', kind: 'mountain' }], [/ถ้ำ|ใต้ดิน/, { t: 'obj', kind: 'cave' }], [/พีระมิด/, { t: 'obj', kind: 'pyramid' }], [/ปราสาท/, { t: 'obj', kind: 'castle' }], [/วัด|วิหาร/, { t: 'obj', kind: 'temple' }], [/ไดโนเสาร์/, { t: 'obj', kind: 'dinosaur' }], [/วาฬ/, { t: 'obj', kind: 'whale', move: 'cross' }], [/ปลา/, { t: 'obj', kind: 'fish', move: 'cross' }], [/นก/, { t: 'obj', kind: 'bird', move: 'cross' }], [/หมา|สุนัข/, { t: 'obj', kind: 'dog' }], [/แมว/, { t: 'obj', kind: 'cat' }], [/ไฟไหม้|เปลวไฟ|ไฟ/, { t: 'obj', kind: 'fire' }], [/เงิน|ราคา|บาท/, { t: 'obj', kind: 'money' }], [/บ้าน/, { t: 'obj', kind: 'house' }], [/ต้นไม้|ป่า/, { t: 'obj', kind: 'tree' }], [/หนังสือ|บันทึก/, { t: 'obj', kind: 'book' }], [/โทรศัพท์|มือถือ/, { t: 'obj', kind: 'phone' }], [/DNA|ดีเอ็นเอ|พันธุกรรม/i, { t: 'obj', kind: 'dna' }], [/หัวใจ/, { t: 'obj', kind: 'heart' }], [/นักบินอวกาศ/, { t: 'person', kind: 'astronaut' }], [/นักวิทยาศาสตร์|นักวิจัย|นักดาราศาสตร์/, { t: 'person', kind: 'scientist' }], [/ทหาร|กองทัพ/, { t: 'person', kind: 'soldier' }], [/นักบิน/, { t: 'person', kind: 'pilot' }], [/ผู้หญิง|หญิงสาว/, { t: 'person', kind: 'woman' }], [/เด็ก/, { t: 'person', kind: 'kid' }], [/ชาวบ้าน|ผู้คน|ประชาชน/, { t: 'crowd', n: 5 }], [/คนงาน/, { t: 'person', kind: 'worker' }]];
 function planQuick() {
-  const sc = [], caps = S.caps; const bgs = ({ space: ['space', 'room_night', 'moon', 'lab', 'sky'], mystery: ['room_night', 'desert', 'city_night', 'space'], horror: ['night_forest', 'room_night', 'city_night'], history: ['paper', 'desert', 'office', 'ocean'], story: ['room_night', 'forest', 'night_forest'], facts: ['room_day', 'office', 'lab', 'sky'], nature: ['forest', 'ocean', 'desert', 'sky'], money: ['office', 'city_night', 'room_day'] })[$('genre').value] || ['room_day', 'room_night', 'space', 'office', 'sky', 'lab'];
+  const sc = [], caps = S.caps; const bgs = vpre().bgs || ({ space: ['space', 'room_night', 'moon', 'lab', 'sky'], mystery: ['room_night', 'desert', 'city_night', 'space'], horror: ['night_forest', 'room_night', 'city_night'], history: ['paper', 'desert', 'office', 'ocean'], story: ['room_night', 'forest', 'night_forest'], facts: ['room_day', 'office', 'lab', 'sky'], nature: ['forest', 'ocean', 'desert', 'sky'], money: ['office', 'city_night', 'room_day'] })[$('genre').value] || ['room_day', 'room_night', 'space', 'office', 'sky', 'lab'];
   let i = 0, n = 0;
   while (i < caps.length) {
     const j = Math.min(caps.length, i + 3), start = n ? sc[n - 1].end : 0, end = j < caps.length ? caps[j].a : S.dur;
@@ -787,10 +980,19 @@ function planQuick() {
 }
 function sanitizePlan(p) {
   if (!p || !Array.isArray(p.scenes) || !p.scenes.length) throw new Error('แผนฉากที่ได้กลับมาไม่สมบูรณ์');
-  const TXT = { big: [70, 170], label: [28, 52], note: [28, 48] };
+  const TXT = { big: [70, 170], label: [28, 52], note: [28, 48], bubble: [30, 52], title: [56, 110] };
   const fixItem = o => {
     const r = { ...o };
     if (r.text != null) r.text = String(r.text).slice(0, 60);
+    if (r.value != null) r.value = String(r.value).slice(0, 12);
+    if (r.caption != null) r.caption = String(r.caption).slice(0, 40);
+    if (r.query != null) r.query = String(r.query).slice(0, 80);
+    if (r.pct != null) r.pct = clamp(+r.pct || 0, 0, 100);
+    if (Array.isArray(r.values)) r.values = r.values.slice(0, 6).map(v => +String(v).replace(/[^\d.-]/g, '') || 0);
+    if (Array.isArray(r.labels)) r.labels = r.labels.slice(0, 6).map(v => String(v).slice(0, 12));
+    for (const kk of ['x1', 'x2']) if (r[kk] != null) r[kk] = clamp(+r[kk] || 0, 0, 1);
+    for (const kk of ['y1', 'y2']) if (r[kk] != null) r[kk] = clamp(+r[kk] || 0, .17, 1);
+    if (r.rot != null) r.rot = clamp(+r.rot || 0, -.3, .3);
     if (Array.isArray(r.lines)) r.lines = r.lines.slice(0, 4).map(x => String(x).slice(0, 60));
     if (r.left != null) r.left = String(r.left).slice(0, 24);
     if (r.right != null) r.right = String(r.right).slice(0, 24);
@@ -866,7 +1068,7 @@ async function buildPlan(useClaude) {
     const units = splitScript($('script').value);
     S.caps = S.align && S.alignText === $('script').value ? alignChars(units, S.align, S.dur) : align(units, pauses(S.buf), S.dur);
     let p = useClaude ? await planClaude() : planQuick();
-    S.plan = sanitizePlan(p); S.real = true;
+    S.plan = sanitizePlan(p); S.real = true; loadPhotos(S.plan);
     $('pStat').textContent = `ได้ ${S.plan.scenes.length} ฉาก · ซับ ${S.caps.length} บรรทัด · กดเล่นเพื่อดูตัวอย่าง`;
     renderSceneList(); S.t = 0; draw();
     $('bPlay').disabled = $('seek').disabled = $('bExport').disabled = false; $('bCaps').disabled = false;
@@ -894,6 +1096,29 @@ const GENRES = {
 { const cs = $('cstyle'); cs.innerHTML = Object.entries(CSTYLES).map(([k, v]) => `<option value="${k}">🧍 ${v.name}</option>`).join(''); cs.value = CSTYLES[CSTYLE] ? CSTYLE : 'doodle'; cs.addEventListener('change', () => { CSTYLE = cs.value; try { localStorage.setItem('dcs_cstyle', CSTYLE); } catch (e) { } if (S.real) draw(); else { pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, S.t || 1.3); } }); }
 { const sp = $('stylePrompt'); let v = ''; try { v = localStorage.getItem('dcs_style') || ''; if (v.trim() === OLD_STYLE) { v = ''; localStorage.removeItem('dcs_style'); } } catch (e) { } sp.value = v || DEFAULT_STYLE; sp.addEventListener('input', () => { try { localStorage.setItem('dcs_style', sp.value); } catch (e) { } }); $('bStyleReset').addEventListener('click', () => { sp.value = DEFAULT_STYLE; try { localStorage.removeItem('dcs_style'); } catch (e) { } }); }
 const genre = () => GENRES[$('genre').value] || GENRES.space;
+const VPRE = {
+  doodle: { name: 'Doodle เส้นหมึก กระดาษสีน้ำ', mode: 'doodle', char: 'doodle', prompt: null, bgs: null, dir: 'Hand-drawn doodle: wobbly ink lines, watercolor paper.' },
+  explainer: { name: 'Flat explainer หัวกลมขาว + อินโฟกราฟิก', mode: 'flat', char: 'flat', prompt: '2D flat vector explainer, round white head stick figure characters, simple dot eyes, Thai setting, infographic pop-ups, motion graphics storytelling', bgs: ['thai_street', 'thai_village', 'rice_field', 'thai_temple', 'canal_village', 'room_day', 'office'], dir: 'Clean 2D flat vector explainer. People are round-white-head stick figures (drawn automatically). Prefer Thai settings: thai_street, thai_village, rice_field, thai_temple, canal_village. Use infographic pop-ups in MOST scenes (stat, pie, bars, badge, arrow) timed to the narration, like motion graphics; keep labels short.' },
+  documentary: { name: 'Flat documentary ลึกลับ ไม่มีเส้นขอบ', mode: 'doc', char: 'real', prompt: '2D flat vector animation, documentary style, no outlines, flat colors, realistic proportions, mystery storytelling', bgs: ['night_forest', 'city_night', 'room_night', 'desert', 'canal_village', 'space'], dir: 'Mystery documentary: realistic-proportion people, darker moods (scene "dark" 0.15-0.35), slow cams (zoom_in, pan_left, pan_right), fade transitions, few labels; arrows and stats only for evidence; a "photo" item now and then for real places or artifacts.' },
+  vintage: { name: 'Vintage comic 70s + รูปโพลารอยด์', mode: 'comic', char: 'comic', prompt: 'vintage comic book illustration, retro 1970s print style, ink linework, muted colors, mixed media collage with real photos in polaroid frames, sunburst background, history storytelling', bgs: ['sunburst', 'paper', 'desert', 'city_night', 'room_night'], dir: 'History told like a 1970s comic: sunburst background often, 1-2 "photo" polaroids in most scenes (English search query for a real place/object/artifact/event — never portraits of real people), plus "title" boxes and speech "bubble"s.' },
+  sticker: { name: 'Chibi sticker พื้นตารางกรมท่า', mode: 'sticker', char: 'chibi', prompt: 'chibi sticker style, thick outline, white sticker border, kawaii flat vector character, navy grid background, bold title box', bgs: ['navy_grid'], dir: 'Kawaii chibi sticker look: use navy_grid in almost every scene; a bold "title" box in the first scene and at topic changes; "badge" icons and speech "bubble"s; objects and people look like die-cut stickers (drawn automatically).' },
+  popart: { name: 'Pop-art comic 2.5D ตึกแถวไทย', mode: 'pop', char: 'comic', prompt: '2.5D pop-art comic, Thai shophouse street, halftone dots, bold black outline, flat bright colors, speech bubbles', bgs: ['thai_street', 'sunburst', 'city_night'], dir: 'Pop-art comic: thai_street (2.5D Thai shophouse street) as the main setting, sunburst for shocking moments; speech "bubble"s from people in most scenes; punch/shake cams and flash transitions; bright colors.' },
+  ayutthaya: { name: 'การ์ตูนไทยโบราณ อยุธยา ริมคลอง', mode: 'thai', char: 'thai', prompt: 'Thai traditional flat cartoon, Ayutthaya era villagers, bold outline, halftone dots, vintage paper texture, 2.5D perspective, Thai stilt house by canal', bgs: ['canal_village', 'thai_village', 'thai_temple', 'rice_field'], dir: 'Ayutthaya-era Thai story: canal_village (stilt house by a canal) and thai_village, thai_temple, rice_field. People: ayutthaya_man, ayutthaya_woman, monk, ancient_soldier, vendor, kid, old. Objects: sampan, thai_house, chedi, coconut_tree, elephant. Speech bubbles for dialogue.' },
+};
+let VS = 'doodle'; try { VS = localStorage.getItem('dcs_vstyle') || 'doodle'; } catch (e) { } if (!VPRE[VS]) VS = 'doodle';
+const vpre = () => VPRE[VS] || VPRE.doodle;
+function idlePlan() {
+  const P = vpre(), bg = (P.bgs || ['room_night'])[0];
+  const ppl = VS === 'ayutthaya' ? ['ayutthaya_man', 'ayutthaya_woman', 'kid'] : VS === 'documentary' ? ['man', 'woman', 'scientist'] : ['astronaut', 'woman', 'kid'];
+  const extra = { explainer: [{ t: 'stat', value: '70%', text: 'คนไทย', x: .3, y: .36, at: .2 }, { t: 'pie', pct: 40, x: .74, y: .34, at: .4 }], documentary: [{ t: 'photo', query: 'Phanom Rung', caption: 'หลักฐาน', kind: 'temple', x: .5, y: .36, at: .2 }], vintage: [{ t: 'photo', query: 'Ayutthaya Historical Park', caption: 'อยุธยา', kind: 'temple', x: .34, y: .36, at: .2 }, { t: 'title', text: 'ประวัติศาสตร์', y: .24, at: .3 }], sticker: [{ t: 'title', text: 'เรื่องน่ารู้!', y: .26, at: .2 }, { t: 'badge', kind: 'lightbulb', x: .5, y: .44, at: .4, color: 'yellow' }], popart: [{ t: 'bubble', text: 'จริงเหรอเนี่ย!', x: .55, y: .42, at: .3, tail: 'left' }], ayutthaya: [{ t: 'bubble', text: 'ไปตลาดน้ำกัน', x: .45, y: .44, at: .3, tail: 'left' }] }[VS] || [{ t: 'obj', kind: 'earth', x: .62, y: .3, size: .8, move: 'float' }, { t: 'label', text: 'เลือกแนวภาพได้ที่ปุ่ม 🎨', x: .5, y: .43 }];
+  S.plan = { warnings: [], scenes: [{ start: 0, end: 99, bg, items: extra.concat([{ t: 'person', kind: ppl[0], x: .24, poses: ['point', 'wave'], talk: true }, { t: 'person', kind: ppl[1], x: .52, poses: ['down', 'up'], face: 'happy' }, { t: 'person', kind: ppl[2], x: .8, poses: ['wave'], face: 'wow' }]) }] };
+  loadPhotos(S.plan);
+}
+RM = MODES[vpre().mode] || MODES.doodle;
+{ const vs = $('vstyle'); vs.innerHTML = Object.entries(VPRE).map(([k, v]) => `<option value="${k}">🎨 ${v.name}</option>`).join(''); vs.value = VS;
+  vs.addEventListener('change', () => { VS = vs.value; const P = vpre(); RM = MODES[P.mode] || MODES.doodle; CSTYLE = P.char; $('cstyle').value = CSTYLE; const sp = $('stylePrompt'); sp.value = P.prompt || DEFAULT_STYLE;
+    try { localStorage.setItem('dcs_vstyle', VS); localStorage.setItem('dcs_cstyle', CSTYLE); localStorage.setItem('dcs_style', sp.value); } catch (e) { }
+    if (S.real) draw(); else { idlePlan(); pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, S.t || 1.3); } }); }
 
 /* ================= write script + ElevenLabs voice ================= */
 function alignChars(units, al, dur) {
@@ -1177,6 +1402,7 @@ async function doExport() {
   { const d = S.buf.getChannelData(0); let q = 0, m = 0; for (let i = 0; i < d.length; i += 101) { q += d[i] * d[i]; m++; } if (Math.sqrt(q / Math.max(1, m)) < 1e-4) { $('eStat').textContent = 'ไฟล์เสียงต้นฉบับเงียบ ลองสร้างเสียงหรืออัปโหลด MP3 ใหม่'; $('bExport').disabled = false; return; } }
   try {
     await document.fonts.load('700 40px Mali');
+    if (S.plan && S.plan.scenes.some(s => s.items.some(o => o.t === 'photo'))) { $('eStat').textContent = 'โหลดรูปถ่ายจริง…'; await Promise.race([loadPhotos(S.plan), new Promise(r => setTimeout(r, 15000))]); }
     let blob = null;
     if (window.VideoEncoder && window.Mp4Muxer) { try { blob = await exportWebCodecs(rate, R); } catch (e) { console.warn('webcodecs fallback:', e && e.message); blob = null; } }
     if (!blob) blob = await exportRealtime(rate, R);
@@ -1246,7 +1472,7 @@ $('bAuto').addEventListener('click', () => { unlockAudio(); doAuto(); });
 /* ================= idle preview ================= */
 document.fonts.load('700 40px Mali').then(() => {
   if (S.real) return; S.dur = S.dur || 10; S.caps = [{ a: 0, b: 99, s: 'ตัวอย่างสไตล์ doodle ของคลิป' }];
-  S.plan = { warnings: [], scenes: [{ start: 0, end: 99, bg: 'room_night', items: [{ t: 'obj', kind: 'earth', x: .62, y: .3, size: .8, move: 'float' }, { t: 'obj', kind: 'spaceship', x: .5, y: .22, size: .55, move: 'cross' }, { t: 'label', text: 'เลือกแนวตัวละครได้ที่ปุ่ม 🧍', x: .5, y: .43, color: 'yellow' }, { t: 'person', kind: 'astronaut', x: .24, poses: ['point', 'wave'], talk: true }, { t: 'person', kind: 'woman', x: .52, poses: ['down', 'up'], face: 'happy' }, { t: 'person', kind: 'kid', x: .78, poses: ['wave'], face: 'wow' }] }] };
+  idlePlan();
   let raf; const idle = () => { if (S.real) return; S.t = (performance.now() / 1000) % 10; pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, S.t); raf = requestAnimationFrame(idle); };
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) idle(); else { pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, 1); }
   S._idle = true;
