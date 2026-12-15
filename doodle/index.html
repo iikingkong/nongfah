@@ -108,6 +108,11 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <h2><span class="n">2</span>สคริปต์ (ข้อความเดียวกับที่ใช้สร้างเสียง)</h2>
 <textarea id="script" placeholder="วางสคริปต์ที่นี่... ระบบจะใช้สคริปต์ทำซับ และเทียบจังหวะกับช่วงหยุดในเสียงเอง"></textarea>
 <p class="mut">ซับจะตรงที่สุดเมื่อสคริปต์ตรงกับเสียงทุกคำ ถ้าสคริปต์ขึ้นบรรทัดใหม่ตรงจุดที่เสียงเว้นจังหวะ จะช่วยให้แม่นขึ้น</p>
+<h3 style="margin:14px 0 6px">🎬 พรอมต์ฉากตามบท</h3>
+<p class="mut" style="margin:0 0 6px">เขียนว่าแต่ละช่วงของบทจะเห็นภาพอะไร (ฉาก ตัวละคร ของ กล้อง) แก้เองได้ · Claude จะออกแบบคลิปตามนี้ · มีพรอมต์อังกฤษไว้ก๊อปไปใช้กับ AI สร้างภาพ/วิดีโอได้ด้วย</p>
+<textarea id="scenes" style="min-height:160px" placeholder="กด ✍️ เขียนฉากตามบท หรือพิมพ์เอง เช่น&#10;ฉาก 1 — «ประโยคแรกของบท»&#10;ภาพ: ทุ่งนาแห้ง ชาวนาสวมงอบเงยหน้ามองฟ้า กล้องค่อย ๆ ดันเข้า&#10;Prompt: ..."></textarea>
+<div class="row" style="margin-top:6px"><button class="btn alt" id="bScenes">✍️ เขียนฉากตามบท</button><button class="btn alt" id="bScCopy">📋 ก๊อปพรอมต์</button></div>
+<div class="status" id="scStat"></div>
 </div>
 <div class="card">
 <h2><span class="n">3</span>ออกแบบฉากและตัดต่อ</h2>
@@ -900,29 +905,49 @@ const KIND3 = {
   ayutthaya_man: { shirt: '#f4f1ea', pants: '#b8412f', hair: 'bun' }, ayutthaya_woman: { shirt: '#7b3b5e', skirt: '#7b3b5e', sabai: '#e0a63a', hair: 'bun' }, monk: { shirt: '#e58a2c', skirt: '#e58a2c', sabai: '#c8661c' },
   ancient_soldier: { shirt: '#9c2f2a', pants: '#2c2c2c', hat: 'spike' },
 };
+const CS3 = {
+  doodle: {}, flat: {}, thai: { outline: true },
+  chibi: { head: 1.45, leg: .55, torso: .72, arm: .75, dotEyes: true, blush: true },
+  stick: { stick: true, leg: 1.05 },
+  bean: { bean: true, leg: .5, arm: .8, dotEyes: true },
+  shadow: { shadow: true },
+  comic: { outline: true, bright: true, head: 1.15, dotEyes: true },
+  real: { head: .62, leg: 1.25, torso: 1.15, arm: 1.15, skin: '#d9a77f', hairAll: true },
+};
+const OUTLINE3 = () => T3.ol || (T3.ol = new THREE.MeshBasicMaterial({ color: '#111111', side: THREE.BackSide }));
 function person3(o) {
-  const K = KIND3[o.kind] || KIND3.man, g = G3(), body = G3(); g.add(body); const op = K.ghost ? { opacity: .7 } : {};
-  const legs = [], arms = [];
-  for (const sg of [-1, 1]) { const l = G3(); l.position.set(sg * .11, .8, 0); l.add(M3('cyl', K.pants || K.skirt || '#1d2030', 0, -.4, 0, .07, .8, .07, op)); l.add(M3('sph', '#1a1a1a', 0, -.8, .05, .1, .06, .15)); body.add(l); legs.push(l); }
-  if (K.skirt) body.add(M3('skirt', K.skirt, 0, .78, 0, .3, .72, .24, op));
-  body.add(M3('cylt', K.shirt, 0, 1.16, 0, .25, .72, .19, op));
-  if (K.sabai) { const sb = M3('box', K.sabai, 0, 1.2, .02, .08, .85, .4); sb.rotation.z = .6; body.add(sb); }
-  for (const sg of [-1, 1]) { const a = G3(); a.position.set(sg * .3, 1.47, 0); a.add(M3('cyl', K.shirt, 0, -.3, 0, .055, .6, .055, op)); a.add(M3('sph', '#f7f7f5', 0, -.64, 0, .075, .075, .075, { emissive: '#5a5a5a' })); body.add(a); arms.push(a); }
-  const head = G3(); head.position.set(0, 2.0, 0); body.add(head); head.add(M3('sph', '#f7f7f5', 0, 0, 0, .43, .41, .41, { ...op, emissive: '#5a5a5a' }));
-  const eyes = []; for (const sg of [-1, 1]) { const e = M3('box', '#141414', sg * .13, .0, .39, .11, .035, .03, { cast: false }); head.add(e); eyes.push(e); }
-  const wow = []; for (const sg of [-1, 1]) { const e = M3('sph', '#141414', sg * .13, .0, .39, .05, .06, .03, { cast: false }); e.visible = false; head.add(e); wow.push(e); }
-  if (K.glasses) for (const sg of [-1, 1]) { const t = M3('torus', '#222', sg * .13, 0, .4, .085, .085, .085, { cast: false }); head.add(t); }
-  if (K.hat === 'ngob') { head.add(M3('cone', '#d9b56a', 0, .42, 0, .75, .32, .75)); head.add(M3('cyl', '#8a6a3a', 0, .3, 0, .4, .05, .4)); }
-  if (K.hat === 'pilot') { head.add(M3('sph', '#7a4a2a', 0, .08, -.02, .45, .4, .44)); const gg = M3('torus', '#6b7a8a', -.12, .26, .3, .1, .1, .1); head.add(gg); head.add(M3('torus', '#6b7a8a', .12, .26, .3, .1, .1, .1)); }
-  if (K.hat === 'helmet') head.add(M3('sph', '#47543a', 0, .12, 0, .47, .32, .47));
-  if (K.hat === 'hard') head.add(M3('sph', '#f2c230', 0, .14, 0, .46, .3, .46));
-  if (K.hat === 'spike') head.add(M3('cone', '#c9a13b', 0, .45, 0, .32, .55, .32));
+  const ST = CS3[CSTYLE] || {}, K = KIND3[o.kind] || KIND3.man, g = G3(), body = G3(); g.add(body);
+  const sh = !!ST.shadow, op = K.ghost ? { opacity: .7 } : {}, HL = ST.head || 1, LL = ST.leg || 1, TL = ST.torso || 1, AL = ST.arm || 1;
+  const C = col => sh ? '#151515' : col, SKIN = sh ? '#151515' : (ST.skin || '#f7f7f5'), skinOp = { ...op, emissive: sh || ST.skin ? '#000000' : '#5a5a5a' };
+  let shirt = K.shirt; if (ST.bright && !K.sabai) shirt = BRIGHT[((o.x || .5) * 7 + (o.kind || '').length) % BRIGHT.length | 0];
+  const ol = m => { if (ST.outline && !sh) { const h = new THREE.Mesh(m.geometry, OUTLINE3()); h.scale.setScalar(1.09); m.add(h); } return m; };
+  const legs = [], arms = [], hipY = .8 * LL, torH = .72 * TL, shY = hipY + torH * .93, headY = shY + .12 + .41 * HL;
+  const limbCol = ST.stick ? '#151515' : null, limbR = ST.stick ? .035 : .07;
+  for (const sg of [-1, 1]) { const l = G3(); l.position.set(sg * .11, hipY, 0); l.add(M3('cyl', limbCol || C(K.pants || K.skirt || '#1d2030'), 0, -hipY / 2, 0, limbR, hipY, limbR, op)); l.add(M3('sph', '#1a1a1a', 0, -hipY, .05, .1, .06, .15)); body.add(l); legs.push(l); }
+  if (ST.stick) body.add(M3('cyl', '#151515', 0, hipY + torH / 2, 0, .04, torH, .04));
+  else if (ST.bean) body.add(ol(M3('sph', C(shirt), 0, hipY + torH * .45, 0, .34, torH * .62, .28, op)));
+  else { if (K.skirt) body.add(ol(M3('skirt', C(K.skirt), 0, hipY - .02, 0, .3, .72 * Math.max(LL, .6), .24, op))); body.add(ol(M3('cylt', C(shirt), 0, hipY + torH / 2, 0, .25, torH, .19, op))); if (K.sabai && !sh) { const sb = M3('box', K.sabai, 0, hipY + torH * .55, .02, .08, torH * 1.15, .4); sb.rotation.z = .6; body.add(sb); } }
+  for (const sg of [-1, 1]) { const a = G3(); a.position.set(sg * (ST.stick ? .04 : ST.bean ? .34 : .3), shY, 0); const al = .6 * AL; a.add(M3('cyl', limbCol || C(shirt), 0, -al / 2, 0, ST.stick ? .03 : .055, al, ST.stick ? .03 : .055, op)); a.add(M3('sph', ST.stick ? '#151515' : SKIN, 0, -al - .04, 0, .075, .075, .075, skinOp)); body.add(a); arms.push(a); }
+  const head = G3(); head.position.set(0, headY, 0); head.scale.setScalar(HL); body.add(head); head.add(ol(M3('sph', SKIN, 0, 0, 0, .43, .41, .41, skinOp)));
+  const EC = sh ? '#ffffff' : '#141414', eyes = [], wow = [];
+  for (const sg of [-1, 1]) { const e = M3('box', EC, sg * .13, 0, .39, .11, .035, .03, { cast: false }); head.add(e); eyes.push(e); }
+  for (const sg of [-1, 1]) { const e = M3('sph', EC, sg * .13, 0, .39, ST.dotEyes ? .065 : .05, ST.dotEyes ? .08 : .06, .03, { cast: false }); e.visible = false; head.add(e); wow.push(e); if (ST.dotEyes && !sh) { const hl = M3('sph', '#ffffff', sg * .13 + .02, .03, .42, .02, .02, .01, { cast: false, basic: true }); e.add(hl); hl.position.set(.3, .35, .9); hl.scale.set(.3, .3, .3); } }
+  if (ST.blush && !sh) for (const sg of [-1, 1]) head.add(M3('sph', '#ff9a9a', sg * .25, -.1, .35, .07, .04, .02, { cast: false, basic: true }));
+  if (K.glasses && !sh) for (const sg of [-1, 1]) head.add(M3('torus', '#222', sg * .13, 0, .4, .085, .085, .085, { cast: false }));
+  const HC = col => sh ? '#151515' : col;
+  if (K.hat === 'ngob') { head.add(M3('cone', HC('#d9b56a'), 0, .42, 0, .75, .32, .75)); head.add(M3('cyl', HC('#8a6a3a'), 0, .3, 0, .4, .05, .4)); }
+  if (K.hat === 'pilot') { head.add(M3('sph', HC('#7a4a2a'), 0, .08, -.02, .45, .4, .44)); head.add(M3('torus', HC('#6b7a8a'), -.12, .26, .3, .1, .1, .1)); head.add(M3('torus', HC('#6b7a8a'), .12, .26, .3, .1, .1, .1)); }
+  if (K.hat === 'helmet') head.add(M3('sph', HC('#47543a'), 0, .12, 0, .47, .32, .47));
+  if (K.hat === 'hard') head.add(M3('sph', HC('#f2c230'), 0, .14, 0, .46, .3, .46));
+  if (K.hat === 'spike') head.add(M3('cone', HC('#c9a13b'), 0, .45, 0, .32, .55, .32));
   if (K.hat === 'astro') head.add(M3('sph', '#bfe6ff', 0, 0, 0, .55, .55, .55, { opacity: .3, cast: false }));
-  if (K.hair === 'long') { head.add(M3('sph', '#1d1510', 0, .05, -.06, .46, .44, .42)); head.add(M3('box', '#1d1510', 0, -.45, -.25, .8, .7, .15)); }
-  if (K.hair === 'bun') { head.add(M3('sph', '#1d1510', 0, .12, -.05, .44, .34, .42)); head.add(M3('sph', '#1d1510', 0, .45, -.05, .15, .15, .15)); }
-  if (K.hair === 'old') for (const sg of [-1, 1]) head.add(M3('sph', '#e8e8e8', sg * .4, .05, -.05, .1, .14, .12));
+  const HR = '#1d1510';
+  if (K.hair === 'long') { head.add(M3('sph', HC(HR), 0, .05, -.06, .46, .44, .42)); head.add(M3('box', HC(HR), 0, -.45, -.25, .8, .7, .15)); }
+  else if (K.hair === 'bun') { head.add(M3('sph', HC(HR), 0, .12, -.05, .44, .34, .42)); head.add(M3('sph', HC(HR), 0, .45, -.05, .15, .15, .15)); }
+  else if (K.hair === 'old') for (const sg of [-1, 1]) head.add(M3('sph', HC('#e8e8e8'), sg * .4, .05, -.05, .1, .14, .12));
+  else if (ST.hairAll && !K.hat) head.add(M3('sph', HC('#2a1d14'), 0, .14, -.05, .45, .32, .43));
   g.scale.setScalar((o.size || 1) * (K.scale || 1));
-  return { g, body, legs, arms, head, eyes, wow, o };
+  return { g, body, legs, arms, head, eyes, wow, o, dot: !!ST.dotEyes };
 }
 const POSE3 = { down: [0, .12], up: [0, 2.75], wave: [0, 2.5], point: [-1.35, .25], hip: [0, .65], chin: [-2.3, -.35], shrug: [0, 1.0], hold: [-1.0, .15], think: [-2.3, -.35] };
 function pose3(p, s, T) { const v = POSE3[p] || POSE3.down; let [rx, rz] = v; if (p === 'wave') rz += Math.sin(T * 9) * .35; return [rx, s * rz]; }
@@ -947,7 +972,7 @@ function updPerson(P, T, sc, z = 0) {
     const l = pose3(o.left || 'down', -1, T); P.arms[0].rotation.set(l[0], 0, l[1]);
   }
   const blink = ((T + o.x * 3) % 3.4) < .12, face = o.face || 'calm', wow = face === 'wow';
-  P.eyes.forEach(e => { e.visible = !wow; e.scale.y = blink ? .008 : .035; }); P.wow.forEach(e => { e.visible = wow && !blink; });
+  const round = wow || P.dot; P.eyes.forEach(e => { e.visible = !round || blink; e.scale.y = blink ? .008 : .035; }); P.wow.forEach(e => { e.visible = round && !blink; });
   P.head.rotation.x = o.talk !== false && !st.walking ? Math.sin(T * 7) * .04 : 0; P.head.rotation.y = Math.sin(T * .7 + o.x * 4) * .15;
 }
 
@@ -1052,7 +1077,7 @@ function render3D(c, T, sc) {
   let R = T3.r; const cw = c.canvas.width, w = Math.min(1080, Math.max(360, cw)), h = Math.round(w * 16 / 9);
   if (!R) { R = T3.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.setPixelRatio(1); }
   if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
-  let ent = T3.cache.get(sc); if (!ent) { ent = build3(sc); T3.cache.set(sc, ent); }
+  let ent = T3.cache.get(sc); if (!ent || ent.cs !== CSTYLE) { ent = build3(sc); ent.cs = CSTYLE; T3.cache.set(sc, ent); }
   update3(ent, T, sc); R.render(ent.scene, ent.cam);
   c.drawImage(R.domElement, 0, 0, W0, H0);
 }
@@ -1272,7 +1297,8 @@ async function planClaude() {
   const capList = S.caps.map(c => `[${c.a.toFixed(1)}-${c.b.toFixed(1)}] ${c.s}`).join('\n');
   const userPrompt = $('stylePrompt').value.trim() || DEFAULT_STYLE;
   const src = S.align ? 'ElevenLabs voice (timings measured per character, exact)' : 'uploaded MP3 (timings aligned to pauses in the audio)';
-  const prompt = `คำสั่งจากผู้ใช้ (ทำตามนี้เป็นหลัก):\n${userPrompt}\n\nYou are making this clip: a 9:16 Thai short in the visual style described above (no host characters; the yellow caption bar on top is drawn automatically from the subtitles below). You are the director and the editor.\nGenre: ${genre().name}. Genre direction: ${genre().design}\nVISUAL STYLE PRESET: ${vpre().name}. ${vpre().dir} (This visual style overrides any background suggestions in the genre direction.)\n\nTHE AUDIO FILE: ${src}, total length DURATION=${S.dur.toFixed(2)} seconds. Its narration, line by line with start-end seconds:\n${capList}\n\n${SCHEMA_DOC}`;
+  const scn = $('scenes').value.trim();
+  const prompt = `คำสั่งจากผู้ใช้ (ทำตามนี้เป็นหลัก):\n${userPrompt}\n\n${scn ? `SCENE DIRECTIONS written for this script (ภาพแต่ละช่วงต้องตรงตามนี้; match each scene to the narration lines it quotes, use its place/characters/objects/camera, translated into the allowed bg / items / cam values; ignore the English Prompt lines):\n${scn}\n\n` : ''}You are making this clip: a 9:16 Thai short in the visual style described above (no host characters; the yellow caption bar on top is drawn automatically from the subtitles below). You are the director and the editor.\nGenre: ${genre().name}. Genre direction: ${genre().design}\nVISUAL STYLE PRESET: ${vpre().name}. ${vpre().dir} (This visual style overrides any background suggestions in the genre direction.)\n\nTHE AUDIO FILE: ${src}, total length DURATION=${S.dur.toFixed(2)} seconds. Its narration, line by line with start-end seconds:\n${capList}\n\n${SCHEMA_DOC}`;
   $('pStat').textContent = engine() + ' กำลังออกแบบฉากและตัดต่อ…';
   return await llm(prompt, true, 'complex');
 }
@@ -1464,6 +1490,22 @@ async function doWrite() {
   $('bWrite').disabled = false;
 }
 $('bWrite').addEventListener('click', () => doWrite());
+async function doScenes() {
+  const script = $('script').value.trim(); if (!script) { $('scStat').textContent = 'ยังไม่มีบท'; return false; }
+  const P = vpre(), n = Math.max(4, Math.round(script.replace(/\s/g, '').length / 12.3 / 7));
+  const prompt = `นี่คือบทบรรยายคลิปสั้นแนวตั้ง 9:16 แนว "${genre().name}"\nสไตล์ภาพ: ${P.name} — ${P.prompt || DEFAULT_STYLE}\n\nบท:\n${script}\n\nแบ่งบทเป็นประมาณ ${n} ฉาก ตามลำดับเนื้อเรื่อง (ฉากละ 1-3 ประโยค เปลี่ยนฉากเมื่อเนื้อหาเปลี่ยน) แล้วเขียนพรอมต์ฉากให้ภาพเล่าเรื่องตรงกับบททุกช่วง ห้ามมีพิธีกรหรือตัวละครประจำ ให้แสดงสิ่งที่บทพูดถึงจริง ๆ (คน สัตว์ สถานที่ ยานพาหนะ สิ่งของ เหตุการณ์) ถ้ามีบุคคลจริงให้เห็นจากด้านหลังหรือเป็นป้ายชื่อเท่านั้น\nตอบเป็นข้อความล้วนตามรูปแบบนี้เท่านั้น ไม่ต้องมีคำนำ:\nฉาก 1 — «คำแรก ๆ ของประโยคแรกในฉากนี้ คัดจากบทตรงตัว»\nภาพ: (ภาษาไทย 1-2 ประโยค: สถานที่/ฉากหลัง ตัวละครทำอะไร ของสำคัญ อารมณ์ และมุมกล้องหรือการเคลื่อนกล้อง)\nPrompt: (English, one line: detailed image/video prompt of this exact scene in the style above, 9:16 vertical)\n\nฉาก 2 — ...`;
+  $('bScenes').disabled = true; $('scStat').textContent = 'กำลังเขียนฉากตามบท…';
+  try {
+    let t; if ($('swriter').value === 'gpt' && !IN_CLAUDE && $('kOai').value.trim()) t = await gpt(prompt, false); else t = await llm(prompt, false, 'complex');
+    t = String(t || '').trim(); if (!/ฉาก\s*1/.test(t)) throw new Error('รูปแบบที่ได้ไม่ถูกต้อง');
+    $('scenes').value = t; S.scenesFor = script; try { localStorage.setItem('dcs_scenes', t); localStorage.setItem('dcs_scenesFor', script); } catch (e) { }
+    $('scStat').textContent = `ได้ ${(t.match(/ฉาก\s*\d+/g) || []).length} ฉาก แก้ไขได้ก่อนกดทำคลิป`; $('bScenes').disabled = false; return true;
+  } catch (e) { $('scStat').textContent = 'เขียนฉากไม่สำเร็จ: ' + (e.message || e); $('bScenes').disabled = false; return false; }
+}
+$('bScenes').addEventListener('click', () => doScenes());
+$('bScCopy').addEventListener('click', async () => { const t = $('scenes').value.trim(); if (!t) return; const pr = t.split('\n').filter(l => /^Prompt:/i.test(l.trim())).map((l, i) => `${i + 1}. ${l.replace(/^\s*Prompt:\s*/i, '')}`).join('\n') || t; try { await navigator.clipboard.writeText(pr); $('scStat').textContent = 'ก๊อปพรอมต์อังกฤษแล้ว'; } catch (e) { $('scenes').select(); $('scStat').textContent = 'ก๊อปอัตโนมัติไม่ได้ ข้อความถูกเลือกไว้แล้ว ให้กดคัดลอกเอง'; } });
+try { const sv = localStorage.getItem('dcs_scenes'); if (sv) { $('scenes').value = sv; S.scenesFor = localStorage.getItem('dcs_scenesFor') || ''; } } catch (e) { }
+$('scenes').addEventListener('input', () => { S.scenesFor = $('script').value.trim(); try { localStorage.setItem('dcs_scenes', $('scenes').value); localStorage.setItem('dcs_scenesFor', S.scenesFor); } catch (e) { } });
 async function doVoice() {
   const text = $('script').value.trim(); if (!text) { $('wStat').textContent = 'ยังไม่มีสคริปต์'; return; }
   if (IN_CLAUDE) { $('wStat').textContent = 'บน claude.ai เรียก ElevenLabs จากหน้าเว็บไม่ได้ ให้สร้างเสียงที่ elevenlabs.io แล้วอัปโหลด MP3 ในขั้นที่ 1 หรือเปิดไฟล์นี้จากเว็บของคุณเอง'; return; }
@@ -1777,6 +1819,7 @@ async function doAuto() {
       say('2/5 ElevenLabs กำลังทำเสียงจากบท…'); await doVoice();
       if (!S.buf) throw new Error($('wStat').textContent);
     }
+    if (!$('scenes').value.trim() || S.scenesFor !== $('script').value.trim()) { say('เขียนพรอมต์ฉากตามบท…'); await doScenes(); }
     say(`3/5 ส่งเสียงให้ ${engine()} ทำคลิปตามพรอมต์ของคุณ (ออกแบบฉาก + ตัดต่อ)…`);
     await buildPlan(true);
     if (!S.real || !S.plan || S.plan.scenes.length < 2) { say('3/5 ออกแบบด้วย AI ไม่สำเร็จ ใช้แบบอัตโนมัติแทน…'); await buildPlan(false); }
