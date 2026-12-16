@@ -16,6 +16,7 @@ h1,h2{font-family:Mali,system-ui;line-height:1.1;margin:0}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.imc{position:relative;width:64px;height:96px;border-radius:8px;background:#e9e2d0 center/cover;display:inline-block;margin:4px;cursor:pointer;border:2px solid #0002;vertical-align:top}.imc b{position:absolute;left:4px;top:2px;font-size:12px;color:#fff;text-shadow:0 0 3px #000}.imc i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
 </style>
 </head>
 <body>
@@ -113,6 +114,9 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <textarea id="scenes" style="min-height:160px" placeholder="กด ✍️ เขียนฉากตามบท หรือพิมพ์เอง เช่น&#10;ฉาก 1 — «ประโยคแรกของบท»&#10;ภาพ: ทุ่งนาแห้ง ชาวนาสวมงอบเงยหน้ามองฟ้า กล้องค่อย ๆ ดันเข้า&#10;Prompt: ..."></textarea>
 <div class="row" style="margin-top:6px"><button class="btn alt" id="bScenes">✍️ เขียนฉากตามบท</button><button class="btn alt" id="bScCopy">📋 ก๊อปพรอมต์</button></div>
 <div class="status" id="scStat"></div>
+<div id="imgBox"><h3 style="margin:14px 0 6px">🖼 ภาพฉากจาก GPT <span class="mut">(ใช้กับแนวภาพ "ภาพวาด AI")</span></h3>
+<div class="row"><button class="btn alt" id="bImgs">🖼 ให้ GPT วาดภาพทุกฉาก</button><select id="iq" title="คุณภาพภาพ"><option value="low">ภาพเร็ว/ถูก</option><option value="medium" selected>ภาพกลาง</option><option value="high">ภาพละเอียด (แพง)</option></select></div>
+<div class="status" id="imStat"></div><div id="imgGrid"></div></div>
 </div>
 <div class="card">
 <h2><span class="n">3</span>ออกแบบฉากและตัดต่อ</h2>
@@ -188,6 +192,7 @@ const MODES = {
   comic: { amp: .5, lw: 1.25, grade: 'vintage', halftone: .16, paper: true, ink: '#231a14' },
   sticker: { amp: 0, lw: 1.7, sticker: true, ink: '#141a33' },
   three: { amp: 0, lw: 1, three: true },
+  images: { amp: 0, lw: 1, images: true },
   pop: { amp: 0, lw: 1.9, halftone: .13, ink: '#111' },
   thai: { amp: .3, lw: 1.6, halftone: .12, grade: 'warm', paper: true, ink: '#2a1d12' },
 };
@@ -1086,9 +1091,83 @@ function midcap(c, s, T, t0) {
   c.save(); c.globalAlpha = k; lines.forEach((l, i) => txt(c, l, W0 / 2, y0 + i * lh, size, '#ffffff', 13, '#111111')); c.restore();
 }
 
+/* ================= AI image mode ================= */
+const IMG = { list: [], ref: null, model: null };
+function parseScenes(txt) {
+  const t = String(txt || ''), parts = t.split(/(?=^\s*ฉาก\s*\d+)/m), out = []; let bible = '';
+  for (const p of parts) { const m = p.match(/^\s*ฉาก\s*(\d+)/); if (!m) { bible += p; continue; }
+    const q = (p.match(/«([^»]+)»/) || [])[1] || '', pic = (p.match(/ภาพ\s*[:：]\s*(.+)/) || [])[1] || '', pr = (p.match(/Prompt\s*[:：]\s*(.+)/i) || [])[1] || pic;
+    out.push({ n: +m[1], quote: q.trim(), desc: pic.trim(), prompt: pr.trim() }); }
+  return { scenes: out, bible: bible.trim() };
+}
+async function pickImgModel(key) {
+  if (IMG.model) return IMG.model;
+  try { const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + key } }); const j = await r.json(); const ids = (j.data || []).map(m => m.id).filter(id => /^gpt-image-\d+(\.\d+)?(-mini)?$/.test(id));
+    const ver = id => parseFloat((id.match(/gpt-image-(\d+(?:\.\d+)?)/) || [])[1] || 0) - (id.endsWith('-mini') ? .01 : 0); ids.sort((a, b) => ver(b) - ver(a)); IMG.model = ids.find(i => !i.endsWith('-mini')) || ids[0] || 'gpt-image-1'; } catch (e) { IMG.model = 'gpt-image-1'; }
+  return IMG.model;
+}
+async function oaiImage(prompt, ref) {
+  const key = $('kOai').value.trim(); if (!key) throw new Error('ยังไม่ได้ใส่ OpenAI API key'); if (IN_CLAUDE) throw new Error('บน claude.ai เรียก GPT วาดภาพไม่ได้ ใช้ลิงก์ GitHub');
+  const model = await pickImgModel(key), q = $('iq').value || 'medium';
+  const go = async useRef => { let r;
+    if (useRef && ref) { const fd = new FormData(); fd.append('model', model); fd.append('prompt', prompt); fd.append('size', '1024x1536'); fd.append('quality', q); fd.append('image', ref, 'ref.png'); r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd }); }
+    else r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, prompt, size: '1024x1536', quality: q, n: 1 }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+    const d = j.data && j.data[0]; if (!d) throw new Error('ไม่ได้ภาพกลับมา');
+    return d.b64_json ? await (await fetch('data:image/png;base64,' + d.b64_json)).blob() : await (await fetch(d.url)).blob(); };
+  try { return await go(true); } catch (e) { if (ref && e.status && e.status !== 401 && e.status !== 429) return await go(false); throw e; }
+}
+function imgStyle() { return vpre().prompt || ''; }
+async function genOne(i) {
+  const it = IMG.list[i]; if (!it) return; it.status = 'wait'; renderImgGrid();
+  const P = parseScenes($('scenes').value), bible = P.bible.replace(/\s+/g, ' ').slice(0, 900);
+  const prompt = `${imgStyle()}.\n${bible ? 'Recurring characters (keep them looking exactly the same as in the reference image): ' + bible + '\n' : ''}Scene: ${it.prompt}\nVertical 9:16 composition, full-bleed illustration, no text, no letters, no captions, no speech bubbles.`;
+  try { const b = await oaiImage(prompt, IMG.ref); it.blob = b; it.bmp = await createImageBitmap(b); it.status = 'ok'; it.err = ''; }
+  catch (e) { it.status = 'err'; it.err = e.message || String(e); }
+  renderImgGrid(); if (!S.playing && S.real) try { draw(); } catch (e) { }
+}
+async function genImages(onlyMissing = true) {
+  const P = parseScenes($('scenes').value); if (!P.scenes.length) { $('imStat').textContent = 'ยังไม่มีพรอมต์ฉาก กด ✍️ เขียนฉากตามบท ก่อน'; return false; }
+  const old = IMG.list; IMG.list = P.scenes.map((sc, i) => { const o = old[i]; return o && o.prompt === sc.prompt && o.status === 'ok' && onlyMissing ? o : { n: sc.n, prompt: sc.prompt, desc: sc.desc, status: 'todo' }; });
+  renderImgGrid(); $('bImgs').disabled = true;
+  try {
+    if (P.bible && (!IMG.ref || IMG.refFor !== P.bible)) { $('imStat').textContent = 'GPT กำลังวาดแบบตัวละคร (ใช้คุมหน้าตาให้เหมือนกันทุกฉาก)…';
+      try { IMG.ref = await oaiImage(`${imgStyle()}.\nCharacter reference sheet: ${P.bible.replace(/\s+/g, ' ').slice(0, 900)}\nEach recurring character shown full body, front view, side by side, plain light background, no text.`, null); IMG.refFor = P.bible; } catch (e) { IMG.ref = null; if (/key|401|claude\.ai/i.test(e.message)) throw e; } }
+    const todo = IMG.list.map((x, i) => i).filter(i => IMG.list[i].status !== 'ok'); let done = 0;
+    const worker = async () => { while (todo.length) { const i = todo.shift(); await genOne(i); done++; $('imStat').textContent = `GPT วาดภาพแล้ว ${IMG.list.filter(x => x.status === 'ok').length}/${IMG.list.length}…`; } };
+    await Promise.all([worker(), worker(), worker()]);
+    const bad = IMG.list.filter(x => x.status !== 'ok').length;
+    $('imStat').textContent = bad ? `วาดได้ ${IMG.list.length - bad}/${IMG.list.length} ภาพ (กดภาพที่พังเพื่อวาดใหม่)` : `ได้ภาพครบ ${IMG.list.length} ฉาก · กดภาพไหนก็ได้เพื่อวาดใหม่`;
+    return IMG.list.length - bad > 0;
+  } catch (e) { $('imStat').textContent = 'วาดภาพไม่สำเร็จ: ' + (e.message || e); return false; }
+  finally { $('bImgs').disabled = false; }
+}
+function renderImgGrid() {
+  const g = $('imgGrid'); if (!g) return; g.innerHTML = '';
+  IMG.list.forEach((it, i) => { const d = document.createElement('div'); d.className = 'imc'; d.title = it.err || it.desc || it.prompt;
+    if (it.blob) { if (!it.url) it.url = URL.createObjectURL(it.blob); d.style.backgroundImage = `url(${it.url})`; }
+    d.innerHTML = `<b>${it.n}</b>${it.status === 'wait' ? '<i>⏳</i>' : it.status === 'err' ? '<i>⚠️</i>' : it.status === 'todo' ? '<i>…</i>' : ''}`;
+    d.addEventListener('click', () => { if (it.status === 'wait') return; it.url = null; genOne(i); }); g.appendChild(d); });
+}
+function imgFor(sc) { const n = sc.img; if (n) { const it = IMG.list.find(x => x.n === n) || IMG.list[n - 1]; if (it && it.bmp) return it.bmp; } const i = S.plan ? S.plan.scenes.indexOf(sc) : -1, ok = IMG.list.filter(x => x.bmp); if (!ok.length) return null; const it = IMG.list[i]; if (it && it.bmp) return it.bmp; const n2 = S.plan ? S.plan.scenes.length : 1; return ok[Math.min(ok.length - 1, Math.floor(Math.max(0, i) * ok.length / Math.max(1, n2)))].bmp; }
+function drawKB(c, bmp, sc, T, a = 1) {
+  const u = prog(T, sc.start, sc.end), e = u * u * (3 - 2 * u), base = Math.max(W0 / bmp.width, H0 / bmp.height);
+  let z = 1.04 + e * .1, dx = 0, dy = 0;
+  switch (sc.cam) { case 'zoom_out': z = 1.16 - e * .12; break; case 'pan_left': z = 1.14; dx = lerp(.5, -.5, e); break; case 'pan_right': z = 1.14; dx = lerp(-.5, .5, e); break; case 'pan_up': z = 1.14; dy = lerp(.5, -.5, e); break;
+    case 'punch': { const k = clamp((T - sc.start) / .35); z = 1.22 - .1 * ease(k) + e * .04; break; } case 'shake': z = 1.12 + e * .05; dx = Math.sin(T * 37) * .04 * (1 - u); dy = Math.cos(T * 41) * .04 * (1 - u); break; }
+  const w = bmp.width * base * z, h = bmp.height * base * z, mx = (w - W0) / 2, my = (h - H0) / 2;
+  c.globalAlpha = a; c.drawImage(bmp, (W0 - w) / 2 + dx * mx, (H0 - h) / 2 + dy * my, w, h); c.globalAlpha = 1;
+}
+function renderImgScene(c, T, sc) {
+  c.fillStyle = '#efe6d2'; c.fillRect(0, 0, W0, H0);
+  const bmp = imgFor(sc); if (!bmp) { (BG.paper)(c); txt(c, 'ภาพฉากนี้ยังไม่พร้อม', W0 / 2, H0 * .45, 44, INK); return; }
+  const lt = T - sc.start, i = S.plan.scenes.indexOf(sc), prev = i > 0 ? S.plan.scenes[i - 1] : null;
+  if (prev && (sc.trans || 'fade') === 'fade' && lt < .6) { const pb = imgFor(prev); if (pb) drawKB(c, pb, prev, T); drawKB(c, bmp, sc, T, ease(clamp(lt / .6))); }
+  else drawKB(c, bmp, sc, T);
+}
 function drawFrame(c, T) {
   BT = T;
-  const sc = sceneAt(T), use3 = is3D() && !!window.THREE;
+  const sc = sceneAt(T), use3 = is3D() && !!window.THREE, useImg = !!(RM && RM.images);
   if (is3D() && !window.THREE) load3D().then(ok => { try { if (ok && !S.playing) { if (S.real) draw(); else { pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, S.t || 1.3); } } } catch (e) { } });
   c.save();
   { const k = ease(prog(T, sc.start, sc.end)), cx = W0 / 2, cy = H0 * .55; let z = 1, dx = 0, dy = 0;
@@ -1102,8 +1181,9 @@ function drawFrame(c, T) {
       case 'punch': { const p = Math.max(0, 1 - (T - sc.start) / .5); z = 1.06 + .12 * p; break; }
       case 'shake': { z = 1.05; const a = 7 * (1 - prog(T, sc.start, sc.start + 2.5)) + 3; dx = Math.sin(T * 41) * a; dy = Math.cos(T * 37) * a; break; }
     }
-    if (!use3 && (z !== 1 || dx || dy)) { c.translate(cx + dx, cy + dy); c.scale(z, z); c.translate(-cx, -cy); } }
-  if (use3) { try { render3D(c, T, sc); } catch (e) { console.error(e); (BG[sc.bg] || BG.paper)(c); } } else (BG[sc.bg] || BG.paper)(c);
+    if (!use3 && !useImg && (z !== 1 || dx || dy)) { c.translate(cx + dx, cy + dy); c.scale(z, z); c.translate(-cx, -cy); } }
+  if (useImg) renderImgScene(c, T, sc);
+  else if (use3) { try { render3D(c, T, sc); } catch (e) { console.error(e); (BG[sc.bg] || BG.paper)(c); } } else (BG[sc.bg] || BG.paper)(c);
   const fy = FLOOR_Y[sc.bg] || 1620;
   const items = sc.items || [];
   // objects first, then characters, then text
@@ -1140,7 +1220,7 @@ function drawFrame(c, T) {
   }
   };
   if (RM.sticker) { STK = true; try { drawObjs(); drawChars(); } finally { STK = false; } }
-  if (!use3) { drawObjs(); drawChars(); }
+  if (!use3 && !useImg) { drawObjs(); drawChars(); }
   for (const o of items) {
     const at = o.at ?? sc.start; if (T < at) continue;
     if (INFO[o.t]) { INFO[o.t](c, o, T, at); continue; }
@@ -1151,12 +1231,12 @@ function drawFrame(c, T) {
   }
   drawFX(c, sc.fx, T);
   c.restore();
-  if (sc.dark) { c.fillStyle = `rgba(0,0,0,${sc.dark})`; c.fillRect(0, 0, W0, H0); }
+  if (sc.dark && !useImg) { c.fillStyle = `rgba(0,0,0,${sc.dark})`; c.fillRect(0, 0, W0, H0); }
   postFX(c);
   // scene fade-in
   if (sc.start > 0) {
     const lt = T - sc.start, tr = sc.trans || 'fade';
-    if (tr === 'fade') { const fi = 1 - clamp(lt / .45); if (fi > 0) { c.fillStyle = `rgba(8,10,16,${fi})`; c.fillRect(0, 0, W0, H0); } }
+    if (tr === 'fade' && !useImg) { const fi = 1 - clamp(lt / .45); if (fi > 0) { c.fillStyle = `rgba(8,10,16,${fi})`; c.fillRect(0, 0, W0, H0); } }
     else if (tr === 'flash') { const fi = 1 - clamp(lt / .35); if (fi > 0) { c.fillStyle = `rgba(255,250,235,${fi})`; c.fillRect(0, 0, W0, H0); } }
     else if (tr === 'wipe') { const k = ease(clamp(lt / .5)); if (k < 1) { c.fillStyle = NAVY; c.fillRect(W0 * k, 0, W0 * (1 - k) + 2, H0); stroke(c, [[W0 * k, -10], [W0 * k, H0 + 10]], 5300, 8); } }
   }
@@ -1303,7 +1383,15 @@ async function planClaude() {
   return await llm(prompt, true, 'complex');
 }
 const KW = [[/ยานอวกาศ|ยาน/, { t: 'obj', kind: 'spaceship', move: 'cross' }], [/จรวด/, { t: 'obj', kind: 'rocket', move: 'rise' }], [/หลุมดำ/, { t: 'obj', kind: 'blackhole' }], [/ดาราจักร|กาแล็กซี/, { t: 'obj', kind: 'galaxy' }], [/ดวงจันทร์/, { t: 'obj', kind: 'moon' }], [/ดวงอาทิตย์/, { t: 'obj', kind: 'sun' }], [/ดาวอังคาร/, { t: 'obj', kind: 'redplanet' }], [/ดาวเคราะห์/, { t: 'obj', kind: 'planet' }], [/โลก/, { t: 'obj', kind: 'earth' }], [/ดาวฤกษ์|ดวงดาว/, { t: 'obj', kind: 'star' }], [/UFO|ยูเอฟโอ|จานบิน/i, { t: 'obj', kind: 'ufo', move: 'cross' }], [/มนุษย์ต่างดาว|เอเลียน/, { t: 'obj', kind: 'alien' }], [/ดาวเทียม/, { t: 'obj', kind: 'satellite', move: 'orbit' }], [/กล้องโทรทรรศน์วิทยุ|สัญญาณ|คลื่นวิทยุ/, { t: 'obj', kind: 'radio_dish' }], [/กล้องโทรทรรศน์/, { t: 'obj', kind: 'telescope' }], [/ผี|วิญญาณ/, { t: 'obj', kind: 'ghost' }], [/เครื่องบิน/, { t: 'obj', kind: 'airplane', move: 'cross' }], [/รถไฟ/, { t: 'obj', kind: 'train', move: 'cross' }], [/เรือ/, { t: 'obj', kind: 'ship' }], [/รถ/, { t: 'obj', kind: 'car', move: 'cross' }], [/ภูเขาไฟ/, { t: 'obj', kind: 'volcano' }], [/ภูเขา/, { t: 'obj', kind: 'mountain' }], [/ถ้ำ|ใต้ดิน/, { t: 'obj', kind: 'cave' }], [/พีระมิด/, { t: 'obj', kind: 'pyramid' }], [/ปราสาท/, { t: 'obj', kind: 'castle' }], [/วัด|วิหาร/, { t: 'obj', kind: 'temple' }], [/ไดโนเสาร์/, { t: 'obj', kind: 'dinosaur' }], [/วาฬ/, { t: 'obj', kind: 'whale', move: 'cross' }], [/ปลา/, { t: 'obj', kind: 'fish', move: 'cross' }], [/นก/, { t: 'obj', kind: 'bird', move: 'cross' }], [/หมา|สุนัข/, { t: 'obj', kind: 'dog' }], [/แมว/, { t: 'obj', kind: 'cat' }], [/ไฟไหม้|เปลวไฟ|ไฟ/, { t: 'obj', kind: 'fire' }], [/เงิน|ราคา|บาท/, { t: 'obj', kind: 'money' }], [/บ้าน/, { t: 'obj', kind: 'house' }], [/ต้นไม้|ป่า/, { t: 'obj', kind: 'tree' }], [/หนังสือ|บันทึก/, { t: 'obj', kind: 'book' }], [/โทรศัพท์|มือถือ/, { t: 'obj', kind: 'phone' }], [/DNA|ดีเอ็นเอ|พันธุกรรม/i, { t: 'obj', kind: 'dna' }], [/หัวใจ/, { t: 'obj', kind: 'heart' }], [/นักบินอวกาศ/, { t: 'person', kind: 'astronaut' }], [/นักวิทยาศาสตร์|นักวิจัย|นักดาราศาสตร์/, { t: 'person', kind: 'scientist' }], [/ทหาร|กองทัพ/, { t: 'person', kind: 'soldier' }], [/นักบิน/, { t: 'person', kind: 'pilot' }], [/ผู้หญิง|หญิงสาว/, { t: 'person', kind: 'woman' }], [/เด็ก/, { t: 'person', kind: 'kid' }], [/ชาวบ้าน|ผู้คน|ประชาชน/, { t: 'crowd', n: 5 }], [/คนงาน/, { t: 'person', kind: 'worker' }]];
+function planImgQuick() {
+  const P = parseScenes($('scenes').value).scenes, caps = S.caps; if (!P.length || !caps.length) return null;
+  const norm = x => String(x).replace(/[\s«»"'“”.,!?]/g, ''); let ci = 0; const starts = [];
+  P.forEach((p, k) => { const q = norm(p.quote).slice(0, 8); let f = -1; if (q) for (let j = ci; j < caps.length; j++) if (norm(caps[j].s).includes(q) || q.includes(norm(caps[j].s).slice(0, 8))) { f = j; break; } if (f < 0) f = Math.min(caps.length - 1, Math.max(ci, Math.round(k * caps.length / P.length))); starts.push(f); ci = f + (k ? 1 : 0); });
+  const cams = ['zoom_in', 'pan_left', 'zoom_out', 'pan_right', 'pan_up'];
+  return { title: '', warnings: [], scenes: P.map((p, k) => ({ img: p.n, start: k ? caps[starts[k]].a : 0, end: 0, bg: 'paper', cam: cams[k % 5], trans: k % 4 === 3 ? 'cut' : 'fade', items: [] })) };
+}
 function planQuick() {
+  if (RM.images) { const q = planImgQuick(); if (q) return q; }
   const sc = [], caps = S.caps; const bgs = vpre().bgs || ({ space: ['space', 'room_night', 'moon', 'lab', 'sky'], mystery: ['room_night', 'desert', 'city_night', 'space'], horror: ['night_forest', 'room_night', 'city_night'], history: ['paper', 'desert', 'office', 'ocean'], story: ['room_night', 'forest', 'night_forest'], facts: ['room_day', 'office', 'lab', 'sky'], nature: ['forest', 'ocean', 'desert', 'sky'], money: ['office', 'city_night', 'room_day'] })[$('genre').value] || ['room_day', 'room_night', 'space', 'office', 'sky', 'lab'];
   let i = 0, n = 0;
   while (i < caps.length) {
@@ -1350,7 +1438,7 @@ function sanitizePlan(p) {
     return r;
   };
   const CAMS = ['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'pan_up', 'punch', 'shake', 'orbit', 'aerial', 'low', 'top', 'follow', 'crane_up', 'dolly_in'], TRS = ['fade', 'flash', 'wipe', 'cut'];
-  const sc = p.scenes.map(s => ({ start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', fx: ['rain', 'snow', 'embers', 'bubbles', 'dust', 'sparkles', 'confetti', 'speed', 'shooting_stars'].includes(s.fx) ? s.fx : 'none', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).filter(o => o && o.t !== 'man' && o.t !== 'bot').slice(0, 8).map(fixItem) })).sort((a, b) => a.start - b.start);
+  const sc = p.scenes.map(s => ({ img: +s.img || undefined, start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', fx: ['rain', 'snow', 'embers', 'bubbles', 'dust', 'sparkles', 'confetti', 'speed', 'shooting_stars'].includes(s.fx) ? s.fx : 'none', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).filter(o => o && o.t !== 'man' && o.t !== 'bot').slice(0, 8).map(fixItem) })).sort((a, b) => a.start - b.start);
   sc.forEach((s, i) => {
     const chars = s.items.filter(o => o.t === 'person');
     if (chars.length && !chars.some(o => o.enter || o.walk_to != null)) {
@@ -1410,6 +1498,7 @@ async function buildPlan(useClaude) {
   try {
     await document.fonts.load('700 40px Mali');
     if (is3D()) { $('eStat').textContent = 'โหลดระบบ 3D…'; if (!(await load3D())) throw new Error('โหลดระบบ 3D ไม่ได้ (เช็กเน็ต)'); }
+    if (RM.images && !IMG.list.some(x => x.bmp)) throw new Error('ยังไม่มีภาพฉาก กด 🖼 ให้ GPT วาดภาพ ก่อน');
     const units = splitScript($('script').value);
     S.caps = S.align && S.alignText === $('script').value ? alignChars(units, S.align, S.dur) : align(units, pauses(S.buf), S.dur);
     let p = useClaude ? await planClaude() : planQuick();
@@ -1448,6 +1537,7 @@ const VPRE = {
   vintage: { name: 'Vintage comic 70s + รูปโพลารอยด์', mode: 'comic', char: 'comic', prompt: 'vintage comic book illustration, retro 1970s print style, ink linework, muted colors, mixed media collage with real photos in polaroid frames, sunburst background, history storytelling', bgs: ['sunburst', 'paper', 'desert', 'city_night', 'room_night'], dir: 'History told like a 1970s comic: sunburst background often, 1-2 "photo" polaroids in most scenes (English search query for a real place/object/artifact/event — never portraits of real people), plus "title" boxes and speech "bubble"s.' },
   sticker: { name: 'Chibi sticker พื้นตารางกรมท่า', mode: 'sticker', char: 'chibi', prompt: 'chibi sticker style, thick outline, white sticker border, kawaii flat vector character, navy grid background, bold title box', bgs: ['navy_grid'], dir: 'Kawaii chibi sticker look: use navy_grid in almost every scene; a bold "title" box in the first scene and at topic changes; "badge" icons and speech "bubble"s; objects and people look like die-cut stickers (drawn automatically).' },
   popart: { name: 'Pop-art comic 2.5D ตึกแถวไทย', mode: 'pop', char: 'comic', prompt: '2.5D pop-art comic, Thai shophouse street, halftone dots, bold black outline, flat bright colors, speech bubbles', bgs: ['thai_street', 'sunburst', 'city_night'], dir: 'Pop-art comic: thai_street (2.5D Thai shophouse street) as the main setting, sunburst for shocking moments; speech "bubble"s from people in most scenes; punch/shake cams and flash transitions; bright colors.' },
+  aiimg: { name: 'ภาพวาด AI (GPT วาดทุกฉาก) + Claude ตัดต่อ', mode: 'images', char: 'flat', cap: 'mid', prompt: 'hand-drawn cartoon illustration, webcomic storybook style, round white head stick-figure characters with simple dot eyes and expressive eyebrows, black ink outlines, soft painted detailed backgrounds, warm natural light, vertical 9:16, no text', bgs: ['paper'], dir: 'IMAGE MODE: the visuals are illustrations painted by GPT, one per scene in SCENE DIRECTIONS. Make exactly one scene object per SCENE DIRECTIONS scene, in the same order, and give each one "img": its scene number (1..N). Its start must be the start time of the narration line it quotes. cam = a slow Ken Burns move: vary zoom_in, zoom_out, pan_left, pan_right, pan_up; use punch or shake only for a shock line. trans: mostly fade, sometimes cut; flash for a twist. bg "paper" (ignored). items: usually none; at most one short "label" or "big" number when the narration states a key fact or number, placed at y 0.2-0.3.' },
   toon3d: { name: '3D การ์ตูน low-poly หัวกลมขาว (อีสาน)', mode: 'three', char: 'flat', cap: 'mid', prompt: '3D stylized low-poly toon animation, round white head characters with simple line eyes, Thai Isan countryside (cracked dry earth, sugar palms, stilt houses, buffalo), soft cel shading, cinematic 3D camera moves, white subtitles in the middle of the screen', bgs: ['isan', 'field', 'interior', 'village', 'aerial', 'canal', 'temple', 'town'], dir: 'REAL 3D scenes with a moving 3D camera. bg must be a 3D set: isan (dry cracked earth, sugar palms, stilt houses), field (green rice paddies), village, canal (stilt houses by a canal, boat), temple, town (Thai shophouse street, tuk-tuk), interior (wooden room with shelves, jars, radio, lantern), aerial (high above patchwork fields and clouds — pair with cam aerial), sea, desert, forest, forest_night, space, city_night. cam can also be 3D moves: orbit (circle around the subject), aerial (fly high over the land), low (low-angle hero shot), top (top-down), follow (track the moving object, e.g. an airplane with move cross), crane_up, dolly_in. Use people kinds farmer, villager, pilot, kid, woman, old, scientist, soldier, worker, monk... and 3D objects airplane, buffalo, sugar_palm, stilt_house, jar, crate, sack, rocket, ufo, earth, moon, sun, cloud, car, tuktuk, boat, ship, tree, mountain, fire, bird, chedi. Subtitles appear automatically in the MIDDLE of the screen (y 0.62-0.76): keep labels/big text out of that band, prefer few text items, at most one short label per scene.' },
   ayutthaya: { name: 'การ์ตูนไทยโบราณ อยุธยา ริมคลอง', mode: 'thai', char: 'thai', prompt: 'Thai traditional flat cartoon, Ayutthaya era villagers, bold outline, halftone dots, vintage paper texture, 2.5D perspective, Thai stilt house by canal', bgs: ['canal_village', 'thai_village', 'thai_temple', 'rice_field'], dir: 'Ayutthaya-era Thai story: canal_village (stilt house by a canal) and thai_village, thai_temple, rice_field. People: ayutthaya_man, ayutthaya_woman, monk, ancient_soldier, vendor, kid, old. Objects: sampan, thai_house, chedi, coconut_tree, elephant. Speech bubbles for dialogue.' },
 };
@@ -1493,7 +1583,7 @@ $('bWrite').addEventListener('click', () => doWrite());
 async function doScenes() {
   const script = $('script').value.trim(); if (!script) { $('scStat').textContent = 'ยังไม่มีบท'; return false; }
   const P = vpre(), n = Math.max(4, Math.round(script.replace(/\s/g, '').length / 12.3 / 7));
-  const prompt = `นี่คือบทบรรยายคลิปสั้นแนวตั้ง 9:16 แนว "${genre().name}"\nสไตล์ภาพ: ${P.name} — ${P.prompt || DEFAULT_STYLE}\n\nบท:\n${script}\n\nแบ่งบทเป็นประมาณ ${n} ฉาก ตามลำดับเนื้อเรื่อง (ฉากละ 1-3 ประโยค เปลี่ยนฉากเมื่อเนื้อหาเปลี่ยน) แล้วเขียนพรอมต์ฉากให้ภาพเล่าเรื่องตรงกับบททุกช่วง ห้ามมีพิธีกรหรือตัวละครประจำ ให้แสดงสิ่งที่บทพูดถึงจริง ๆ (คน สัตว์ สถานที่ ยานพาหนะ สิ่งของ เหตุการณ์) ถ้ามีบุคคลจริงให้เห็นจากด้านหลังหรือเป็นป้ายชื่อเท่านั้น\nตอบเป็นข้อความล้วนตามรูปแบบนี้เท่านั้น ไม่ต้องมีคำนำ:\nฉาก 1 — «คำแรก ๆ ของประโยคแรกในฉากนี้ คัดจากบทตรงตัว»\nภาพ: (ภาษาไทย 1-2 ประโยค: สถานที่/ฉากหลัง ตัวละครทำอะไร ของสำคัญ อารมณ์ และมุมกล้องหรือการเคลื่อนกล้อง)\nPrompt: (English, one line: detailed image/video prompt of this exact scene in the style above, 9:16 vertical)\n\nฉาก 2 — ...`;
+  const prompt = `นี่คือบทบรรยายคลิปสั้นแนวตั้ง 9:16 แนว "${genre().name}"\nสไตล์ภาพ: ${P.name} — ${P.prompt || DEFAULT_STYLE}\n\nบท:\n${script}\n\nแบ่งบทเป็นประมาณ ${n} ฉาก ตามลำดับเนื้อเรื่อง (ฉากละ 1-3 ประโยค เปลี่ยนฉากเมื่อเนื้อหาเปลี่ยน) แล้วเขียนพรอมต์ฉากให้ภาพเล่าเรื่องตรงกับบททุกช่วง${RM.images ? ' (ก่อนฉาก 1 ให้เขียนบรรทัด "ตัวละครหลัก:" เป็นภาษาอังกฤษ บรรยายหน้าตาตายตัวของตัวละครที่จะโผล่ซ้ำแต่ละตัว เช่น เสื้อสีอะไร หมวก ทรงผม ให้เป็นตัวละครหัวกลมสีขาวตาจุดตามสไตล์ และทุกบรรทัด Prompt ต้องระบุชื่อตัวละครและหน้าตาซ้ำทุกครั้ง ฉากละ 1 ภาพ ห้ามมีตัวหนังสือในภาพ)' : ''} ห้ามมีพิธีกรหรือตัวละครประจำ ให้แสดงสิ่งที่บทพูดถึงจริง ๆ (คน สัตว์ สถานที่ ยานพาหนะ สิ่งของ เหตุการณ์) ถ้ามีบุคคลจริงให้เห็นจากด้านหลังหรือเป็นป้ายชื่อเท่านั้น\nตอบเป็นข้อความล้วนตามรูปแบบนี้เท่านั้น ไม่ต้องมีคำนำ:\nฉาก 1 — «คำแรก ๆ ของประโยคแรกในฉากนี้ คัดจากบทตรงตัว»\nภาพ: (ภาษาไทย 1-2 ประโยค: สถานที่/ฉากหลัง ตัวละครทำอะไร ของสำคัญ อารมณ์ และมุมกล้องหรือการเคลื่อนกล้อง)\nPrompt: (English, one line: detailed image/video prompt of this exact scene in the style above, 9:16 vertical)\n\nฉาก 2 — ...`;
   $('bScenes').disabled = true; $('scStat').textContent = 'กำลังเขียนฉากตามบท…';
   try {
     let t; if ($('swriter').value === 'gpt' && !IN_CLAUDE && $('kOai').value.trim()) t = await gpt(prompt, false); else t = await llm(prompt, false, 'complex');
@@ -1503,6 +1593,7 @@ async function doScenes() {
   } catch (e) { $('scStat').textContent = 'เขียนฉากไม่สำเร็จ: ' + (e.message || e); $('bScenes').disabled = false; return false; }
 }
 $('bScenes').addEventListener('click', () => doScenes());
+$('bImgs').addEventListener('click', () => genImages(false));
 $('bScCopy').addEventListener('click', async () => { const t = $('scenes').value.trim(); if (!t) return; const pr = t.split('\n').filter(l => /^Prompt:/i.test(l.trim())).map((l, i) => `${i + 1}. ${l.replace(/^\s*Prompt:\s*/i, '')}`).join('\n') || t; try { await navigator.clipboard.writeText(pr); $('scStat').textContent = 'ก๊อปพรอมต์อังกฤษแล้ว'; } catch (e) { $('scenes').select(); $('scStat').textContent = 'ก๊อปอัตโนมัติไม่ได้ ข้อความถูกเลือกไว้แล้ว ให้กดคัดลอกเอง'; } });
 try { const sv = localStorage.getItem('dcs_scenes'); if (sv) { $('scenes').value = sv; S.scenesFor = localStorage.getItem('dcs_scenesFor') || ''; } } catch (e) { }
 $('scenes').addEventListener('input', () => { S.scenesFor = $('script').value.trim(); try { localStorage.setItem('dcs_scenes', $('scenes').value); localStorage.setItem('dcs_scenesFor', S.scenesFor); } catch (e) { } });
@@ -1820,6 +1911,7 @@ async function doAuto() {
       if (!S.buf) throw new Error($('wStat').textContent);
     }
     if (!$('scenes').value.trim() || S.scenesFor !== $('script').value.trim()) { say('เขียนพรอมต์ฉากตามบท…'); await doScenes(); }
+    if (RM.images && (!IMG.list.length || IMG.list.some(x => x.status !== 'ok') || parseScenes($('scenes').value).scenes.some((p, i) => !IMG.list[i] || IMG.list[i].prompt !== p.prompt))) { say('GPT กำลังวาดภาพทุกฉาก (นานหน่อย)…'); if (!(await genImages(true))) throw new Error($('imStat').textContent); }
     say(`3/5 ส่งเสียงให้ ${engine()} ทำคลิปตามพรอมต์ของคุณ (ออกแบบฉาก + ตัดต่อ)…`);
     await buildPlan(true);
     if (!S.real || !S.plan || S.plan.scenes.length < 2) { say('3/5 ออกแบบด้วย AI ไม่สำเร็จ ใช้แบบอัตโนมัติแทน…'); await buildPlan(false); }
