@@ -6,7 +6,7 @@
 <title>Doodle Clip Studio</title>
 <meta name="claude:search" content="A Thai web tool that turns an MP3 narration and its script into a 9:16 doodle-style animated clip with wobbly ink lines, watercolor paper, a curly-haired character and a small robot, plus a yellow caption bar. Upload audio, paste the script, let Claude plan the scenes, preview, then export MP4 and social captions. Similar to an explainer video maker or short-video generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=VT323&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3ead6,#1b1e2b);--card:light-dark(#fffaf0,#252a3b);--ink:light-dark(#1d2233,#f1ead8);--mut:light-dark(#5b5f70,#aab0c4);--navy:#2f3a5c;--must:#efbd4a;--terra:#bd5f42;--mint:#5fd9b8;--line:light-dark(#1d2233,#e9e1cc)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -192,6 +192,7 @@ const MODES = {
   comic: { amp: .5, lw: 1.25, grade: 'vintage', halftone: .16, paper: true, ink: '#231a14' },
   sticker: { amp: 0, lw: 1.7, sticker: true, ink: '#141a33' },
   three: { amp: 0, lw: 1, three: true },
+  toon: { amp: .9, lw: 1.55, ink: '#2a1633', boil3: true, toon: true },
   images: { amp: 0, lw: 1, images: true },
   pop: { amp: 0, lw: 1.9, halftone: .13, ink: '#111' },
   thai: { amp: .3, lw: 1.6, halftone: .12, grade: 'warm', paper: true, ink: '#2a1d12' },
@@ -205,7 +206,7 @@ function wob(pts, seed, amp = 2, step = 26) {
     for (let j = 0; j < n; j++) d.push([x0 + (x1 - x0) * j / n, y0 + (y1 - y0) * j / n]);
   }
   d.push(pts[pts.length - 1]);
-  const r = rng(seed * 7919 + Math.floor(BT * 8));
+  const r = rng(seed * 7919 + (RM && RM.boil3 ? Math.floor(BT * 12) % 3 : Math.floor(BT * 8)));
   return d.map(([x, y]) => [x + (r() * 2 - 1) * amp, y + (r() * 2 - 1) * amp]);
 }
 function path(c, p, closed) {
@@ -222,6 +223,7 @@ function path(c, p, closed) {
     c.lineTo(p[p.length - 1][0], p[p.length - 1][1]);
   }
 }
+function shadeHex(h, k) { const n = parseInt(h.slice(1, 7), 16), r = (n >> 16) * k, g = (n >> 8 & 255) * k, b = (n & 255) * k * 1.04 + 8; return `rgb(${r | 0},${g | 0},${Math.min(255, b) | 0})`; }
 function ink(c, pts, seed = 0, lw = 5, fill = null, col = INK, a = 1, closed = true, amp = 2) {
   if (!pts.length) return;
   if (STK) { if (pts.length < 2) return; path(c, pts, closed); c.globalAlpha = a; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = Math.max(lw, 3) * RM.lw + 24; c.strokeStyle = '#fff'; c.stroke(); if (fill && closed) { c.fillStyle = '#fff'; c.fill(); } c.globalAlpha = 1; return; }
@@ -229,7 +231,9 @@ function ink(c, pts, seed = 0, lw = 5, fill = null, col = INK, a = 1, closed = t
   let p = wob(closed ? pts.concat([pts[0]]) : pts, seed, amp);
   if (closed) p = p.slice(0, -1);
   c.globalAlpha = a;
-  if (fill) { path(c, p, closed); c.fillStyle = fill; c.fill(); }
+  if (fill) { path(c, p, closed); c.fillStyle = fill; c.fill();
+    if (RM.toon && closed && typeof fill === 'string' && /^#[0-9a-f]{6}$/i.test(fill)) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [px, py] of p) { if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+      const w = x1 - x0, h = y1 - y0; if (w > 34 && h > 34) { const off = Math.min(w, h) * .15; c.save(); path(c, p, true); c.clip(); c.fillStyle = shadeHex(fill, .74); c.fill(); c.translate(-off, -off * .8); path(c, p, true); c.fillStyle = fill; c.fill(); c.restore(); } } }
   if (lw > 0) { path(c, p, closed); c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = col; c.stroke(); }
   c.globalAlpha = 1;
 }
@@ -332,7 +336,46 @@ function chedi(c, x, y, s, seed = 7500) {
   glow(c, x, y - 300 * s, 220 * s, 'rgba(255,220,120,1)', .18);
 }
 function skyG(c, a, b, h = H0) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, W0, h); }
+const TOONW = { toon_lab: '#9fe0c0', toon_jelly: '#ffd23f', toon_desert: '#3fd0c8', toon_office: '#ffe28a', toon_normal: '#efe2c4', toon_space: '#f2c14e' };
+function bands(c, cols, y0, y1) { const n = cols.length, h = (y1 - y0) / n; cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(0, y0 + i * h, W0, h + 1); }); }
+function toonCreature(c, x, y, s, col = '#e98ab8', seed = 1) { const t = Math.floor(BT * 12) / 12, sq = 1 + Math.sin(t * 5 + seed) * .06; c.save(); c.translate(x, y); c.scale(s * sq, s / sq);
+  for (const lx of [-40, -10, 20, 45]) stroke(c, [[lx, -20], [lx + Math.sin(t * 9 + lx) * 8, 10]], 8700 + lx, 9);
+  ink(c, [[-80, -10], [-95, -80], [-50, -150], [20, -160], [85, -110], [90, -30], [60, -5]], 8710 + seed, 6, col);
+  for (let i = 0; i < 4; i++) ink(c, ell(-50 + i * 32, -60 - (i % 2) * 40, 9, 7, 8), 8715 + i, 0, shadeHex(col, .75));
+  ink(c, ell(-12, -105, 22, 26, 14), 8720, 5, '#fff'); ink(c, ell(26, -102, 18, 22, 14), 8721, 5, '#fff'); ink(c, ell(-8 + Math.sin(t * 3) * 5, -100, 4, 4, 6), 8722, 0, INK); ink(c, ell(28 + Math.sin(t * 3) * 5, -98, 4, 4, 6), 8723, 0, INK);
+  ink(c, ell(10, -52, 22, 9 + Math.abs(Math.sin(t * 6)) * 8, 12), 8724, 4, '#5a1d2a'); c.restore(); }
+function portalFx(c, x, y, r, T, k = 1) { if (k <= 0) return; const R = r * k; c.save(); c.globalAlpha = .1 * k; c.fillStyle = '#41e2ff'; c.fillRect(0, 0, W0, H0); c.globalAlpha = 1;
+  c.globalAlpha = .35; c.fillStyle = '#41e2ff'; c.beginPath(); c.arc(x, y, R * 1.25, 0, 7); c.fill(); c.globalAlpha = 1;
+  const rim = []; for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283, nr = R * (1 + .07 * Math.sin(a * 5 + T * 3) + .04 * Math.sin(a * 9 - T * 5)); rim.push([x + Math.cos(a) * nr, y + Math.sin(a) * nr * 1.08]); }
+  ink(c, rim, 8730, 8, '#41e2ff'); c.save(); path(c, rim, true); c.clip();
+  for (let j = 0; j < 5; j++) { const pts = []; for (let i = 0; i < 30; i++) { const tt = i / 29, a = j * 1.2566 + tt * 4.5 + T * 3.2; pts.push([x + Math.cos(a) * R * tt, y + Math.sin(a) * R * tt * 1.08]); } c.lineWidth = 14 * (k + .2); c.strokeStyle = j % 2 ? '#c8fbff' : '#1fb0d8'; c.lineCap = 'round'; c.beginPath(); pts.forEach((pt, i) => i ? c.lineTo(pt[0], pt[1]) : c.moveTo(pt[0], pt[1])); c.stroke(); }
+  c.fillStyle = '#f0ffff'; c.beginPath(); c.arc(x, y, R * .22, 0, 7); c.fill(); c.restore();
+  for (let i = 0; i < 8; i++) { const a = T * 2 + i * .785, rr = R * 1.15; c.fillStyle = '#e8ffff'; c.beginPath(); c.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 6, 0, 7); c.fill(); }
+  for (let i = 0; i < 3; i++) { const ph = (T * .7 + i / 3) % 1; c.fillStyle = '#41e2ff'; c.beginPath(); c.ellipse(x - R * .5 + i * R * .5, y + R * 1.05 + ph * 70, 7, 12, 0, 0, 7); c.fill(); }
+  c.restore(); }
 const BG = {
+  toon_lab(c) { bands(c, ['#a8c0a0', '#9fb89a'], 0, 1450); c.fillStyle = '#5e6e5a'; c.fillRect(0, 1450, W0, H0 - 1450); stroke(c, [[-10, 1450], [W0 + 10, 1450]], 8800, 7);
+    ink(c, rect(40, 1180, 480, 270), 8801, 7, '#c7c2a8'); ink(c, rect(80, 900, 220, 180), 8802, 7, '#6b7a6f'); ink(c, rect(100, 920, 180, 130), 8803, 5, '#2b3a35'); for (let i = 0; i < 4; i++) stroke(c, [[115, 945 + i * 28], [115 + 40 + ((i * 53) % 110), 945 + i * 28]], 8804 + i, 4, '#9fe0c0');
+    ink(c, rect(620, 760, 360, 690), 8810, 7, '#b4a68a'); for (let i = 0; i < 3; i++) ink(c, ell(700 + i * 100, 880, 34, 34, 16), 8811 + i, 6, '#e8e2cc'); for (let i = 0; i < 3; i++) stroke(c, [[700 + i * 100, 880], [700 + i * 100 + Math.cos(BT * (1 + i)) * 26, 880 + Math.sin(BT * (1 + i)) * 26]], 8814 + i, 5);
+    ink(c, rect(660, 1020, 280, 160), 8817, 6, '#8a7f68'); stroke(c, [[300, 1080], [380, 1000], [460, 1060], [620, 980]], 8818, 6, '#c9573c'); for (const [bx, bc] of [[360, '#e98ab8'], [440, '#9fe0c0']]) { ink(c, [[bx - 25, 1180], [bx - 25, 1110], [bx - 10, 1090], [bx + 10, 1090], [bx + 25, 1110], [bx + 25, 1180]], 8820 + bx, 6, bc); }
+    ink(c, rect(120, 300, 300, 200), 8830, 6, '#e8e2cc'); stroke(c, [[150, 360], [380, 360]], 8831, 4); stroke(c, [[150, 420], [330, 420]], 8832, 4); },
+  toon_jelly(c) { bands(c, ['#d0418f', '#c03a85', '#b8327c'], 0, 1380); c.fillStyle = '#a8d64a'; c.fillRect(0, 1380, W0, H0 - 1380);
+    for (let i = 0; i < 6; i++) ink(c, ell(80 + i * 190, 1390, 120, 70, 16, Math.PI, Math.PI * 2).concat([[200 + i * 190, 1390]]), 8840 + i, 7, i % 2 ? '#93c13a' : '#a8d64a');
+    for (let i = 0; i < 5; i++) { const x = 100 + i * 230, h = 260 + (i * 77) % 180, sw = Math.sin(Math.floor(BT * 12) / 12 * 2 + i) * 14; ink(c, [[x - 18, 1400], [x - 10 + sw, 1400 - h], [x + 10 + sw, 1400 - h], [x + 18, 1400]], 8850 + i, 6, '#7a2a8a'); ink(c, ell(x + sw, 1400 - h, 70, 60, 16), 8856 + i, 6, i % 2 ? '#e8ff7a' : '#ff9ad0'); }
+    for (let i = 0; i < 7; i++) { const ph = (BT * .08 + i / 7) % 1; ink(c, ell(90 + i * 150, 1300 - ph * 1200, 22, 22, 12), 8865 + i, 5, '#f7b8e0'); } },
+  toon_desert(c) { bands(c, ['#f08a3c', '#ec7f3a', '#e8743a'], 0, 1300); ink(c, ell(780, 420, 90, 90, 22), 8870, 7, '#ffd08a'); ink(c, ell(900, 560, 50, 50, 18), 8871, 6, '#ffe2b0'); c.fillStyle = '#f2b25c'; c.fillRect(0, 1300, W0, H0 - 1300);
+    ink(c, [[-20, 1300], [-20, 1000], [180, 1000], [210, 1060], [300, 1060], [330, 1300]], 8872, 7, '#2f8f8a'); ink(c, [[640, 1300], [680, 900], [900, 900], [960, 1300]], 8873, 7, '#2a7d79'); stroke(c, [[-10, 1300], [W0 + 10, 1300]], 8874, 7);
+    for (let i = 0; i < 4; i++) { const x = 140 + i * 260; ink(c, [[x - 30, 1500 + i * 40], [x - 26, 1380 + i * 40], [x, 1350 + i * 40], [x + 26, 1380 + i * 40], [x + 30, 1500 + i * 40]], 8875 + i, 6, '#3fa38a'); } },
+  toon_office(c) { bands(c, ['#b9bcc1', '#a9adb3'], 0, 1460); c.fillStyle = '#7d8189'; c.fillRect(0, 1460, W0, H0 - 1460); stroke(c, [[-10, 1460], [W0 + 10, 1460]], 8880, 7);
+    for (let i = 0; i < 3; i++) { ink(c, rect(120 + i * 300, 160, 220, 40), 8881 + i, 6, '#f4f4ee'); }
+    for (let i = 0; i < 3; i++) ink(c, rect(-40 + i * 400, 1060, 330, 400), 8885 + i, 7, '#8a8f96'); ink(c, rect(620, 1180, 300, 40), 8890, 6, '#c9b48a'); ink(c, rect(680, 1020, 170, 140), 8891, 6, '#e8e8e2'); ink(c, rect(700, 1040, 130, 95), 8892, 5, '#3a4a5a');
+    ink(c, rect(150, 860, 90, 200), 8893, 6, '#d6dde6'); ink(c, ell(195, 840, 50, 60, 16), 8894, 6, '#a8d8f0'); ink(c, rect(420, 420, 240, 170), 8895, 6, '#f4f4ee'); stroke(c, [[450, 540], [500, 480], [560, 520], [630, 450]], 8896, 5, '#c9573c'); },
+  toon_normal(c) { bands(c, ['#eadfc8', '#e3d6bc'], 0, 1250); ink(c, [[-40, 1250], [200, 1080], [460, 1200], [760, 1060], [1120, 1250]], 8900, 7, '#b89c78'); c.fillStyle = '#c9b48a'; c.fillRect(0, 1250, W0, H0 - 1250); stroke(c, [[-10, 1250], [W0 + 10, 1250]], 8901, 6);
+    ink(c, rect(560, 900, 380, 360), 8902, 7, '#d8c4a0'); ink(c, [[530, 910], [750, 740], [970, 910]], 8903, 7, '#8a6a4a'); ink(c, rect(710, 1080, 80, 180), 8904, 6, '#8a6a4a'); ink(c, rect(600, 960, 80, 70), 8905, 5, '#e8e2cc');
+    for (let i = 0; i < 9; i++) stroke(c, [[40 + i * 60, 1330], [40 + i * 60, 1230]], 8910 + i, 6, INK); stroke(c, [[30, 1260], [540, 1260]], 8920, 6); },
+  toon_space(c) { bands(c, ['#2a1550', '#341a62', '#3b1f6e'], 0, 1500); const r = rng(55); for (let i = 0; i < 40; i++) { const x = r() * W0, y = r() * 1400, s = 4 + r() * 6, tw = Math.floor(BT * 12 + i) % 3; c.fillStyle = '#f2c14e'; c.fillRect(x - s / 2, y - s / 2 - tw, s, s + tw * 2); }
+    ink(c, ell(260, 520, 150, 150, 26), 8930, 7, '#e08a3c'); ink(c, ell(260, 520, 260, 50, 28), 8931, 6, null, '#f2c14e', 1, true); c.fillStyle = '#5a3d8a'; c.fillRect(0, 1500, W0, H0 - 1500);
+    ink(c, [[-20, 1500], [180, 1440], [420, 1480], [700, 1430], [1100, 1500], [1100, 1530], [-20, 1530]], 8932, 7, '#6a4a9a'); for (let i = 0; i < 4; i++) ink(c, ell(120 + i * 260, 1650 + (i % 2) * 90, 70, 22, 14), 8933 + i, 5, '#4a2f78'); },
   thai_street(c) {
     skyG(c, '#8fd3f4', '#fbe7b0', 1000); const vx = 540, vy = 900;
     ink(c, [[-40, H0 + 20], [vx - 40, vy], [vx + 40, vy], [W0 + 40, H0 + 20]], 7600, 4, '#7d7f86');
@@ -407,7 +450,7 @@ const BG = {
 };
 for (const [k3, k2] of [['isan', 'desert'], ['field', 'rice_field'], ['village', 'thai_village'], ['canal', 'canal_village'], ['temple', 'thai_temple'], ['town', 'thai_street'], ['interior', 'room_night'], ['aerial', 'sky'], ['sea', 'ocean'], ['forest_night', 'night_forest']]) if (!BG[k3] && BG[k2]) BG[k3] = BG[k2];
 const BG_KEYS = Object.keys(BG);
-const FLOOR_Y = { thai_street: 1700, thai_village: 1660, canal_village: 1720, rice_field: 1700, thai_temple: 1640, navy_grid: 1640, sunburst: 1660, room_day: 1600, room_night: 1600, office: 1600, lab: 1600, paper: 1620, space: 1640, moon: 1620, desert: 1620, ocean: 1640, city_night: 1620, forest: 1620, night_forest: 1620, sky: 1660 };
+const FLOOR_Y = { toon_lab: 1640, toon_jelly: 1640, toon_desert: 1640, toon_office: 1640, toon_normal: 1600, toon_space: 1640, thai_street: 1700, thai_village: 1660, canal_village: 1720, rice_field: 1700, thai_temple: 1640, navy_grid: 1640, sunburst: 1660, room_day: 1600, room_night: 1600, office: 1600, lab: 1600, paper: 1620, space: 1640, moon: 1620, desert: 1620, ocean: 1640, city_night: 1620, forest: 1620, night_forest: 1620, sky: 1660 };
 Object.assign(FLOOR_Y, { isan: 1600, field: 1700, village: 1660, canal: 1720, temple: 1640, town: 1700, interior: 1600, aerial: 1600, sea: 1600 });
 
 /* ================= characters ================= */
@@ -439,17 +482,37 @@ const CSTYLES = {
   bean: { name: 'ตัวกลมป้อม (bean)', leg: .45, torso: 1.05, head: 1, arm: .75, lw: 1.2, body: 'bean', eye: 1.3 },
   shadow: { name: 'เงาดำ (silhouette)', leg: 1, torso: 1, head: 1, arm: 1, lw: 1, body: 'suit', sil: true },
   comic: { name: 'การ์ตูนตัวหนา สีสด', leg: .85, torso: 1, head: 1.3, arm: .9, lw: 2, body: 'suit', eye: 1.5, bright: true },
+  toon: { name: 'การ์ตูนไซไฟ ตาโต รูม่านตาเล็ก', leg: .95, torso: 1, head: 1.3, arm: 1, lw: 1.4, body: 'suit', toonEyes: true, skin: '#f1c9a5' },
   flat: { name: 'หัวกลมขาว ตาจุด (explainer)', leg: 1, torso: .95, head: 1.4, arm: 1, lw: 1.1, body: 'line', eye: .9, noHair: true },
   real: { name: 'สัดส่วนจริง (documentary)', leg: 1.3, torso: 1.15, head: .72, arm: 1.2, lw: 1, body: 'suit', real: true, eye: .7, noMouth: true },
   thai: { name: 'การ์ตูนไทยโบราณ', leg: .9, torso: 1, head: 1.2, arm: .95, lw: 1.6, body: 'suit', eye: 1.2 },
 };
 let CSTYLE = 'doodle'; try { CSTYLE = localStorage.getItem('dcs_cstyle') || 'doodle'; } catch (e) { }
 const BRIGHT = ['#ff5d5d', '#3fa7ff', '#ffc93c', '#4cd28a', '#b678ff', '#ff8fc7'];
+function toonFace(c, gx, ey, fu, L, face, look, T, x, o, SK) {
+  const t12 = Math.floor(T * 12), jr = rng(t12 * 31 + (x | 0)), panic = face === 'worry' ? 1 : face === 'wow' ? .5 : 0;
+  const blink = ((T + x * .013) % 3.6) < .17, ex = 4.9 * fu, ery = 6.2 * fu, erx = 5.1 * fu, cy = ey - 1.6 * fu;
+  for (const sg of [-1, 1]) { const cx2 = gx + sg * ex;
+    ink(c, ell(cx2, cy + 8.2 * fu, erx * .75, 1.6 * fu, 12, Math.PI * .1, Math.PI * .9), 1290 + sg, 2 * L, null, INK, .7, false, 1);
+    ink(c, ell(cx2, cy, erx, ery, 22), 1280 + sg, 3.2 * L, '#ffffff');
+    if (!blink && face !== 'sleep') { const pr = (face === 'wow' ? .6 : .85) * fu, px = cx2 + look * 2.2 * fu + (jr() - .5) * 1.6 * fu * panic, py = cy + .8 * fu + (jr() - .5) * 1.6 * fu * panic; ink(c, ell(px, py, pr, pr, 8), 1284 + sg, 0, '#151018'); }
+    const lid = blink || face === 'sleep' ? 1.02 : face === 'calm' ? .42 : face === 'happy' ? .3 : 0;
+    if (lid > 0) { const ly = cy - ery + 2 * ery * lid; ink(c, ell(cx2, cy, erx + .6 * fu, ery + .6 * fu, 22, Math.PI, Math.PI * 2).map(([a, b]) => [a, Math.min(b, ly)]).concat([[cx2 + erx, ly], [cx2 - erx, ly]]), 1286 + sg, 3 * L, SK); }
+    const bt = face === 'worry' ? [sg * 1.2, -1.6] : face === 'wow' ? [0, -2.6] : face === 'happy' ? [0, -1.4] : [-sg * .4, -.6];
+    stroke(c, [[cx2 - 3.6 * fu, cy - ery - 1.8 * fu + bt[0] * fu * -sg], [cx2 + 3.6 * fu, cy - ery - 1.8 * fu + bt[0] * fu * sg]].map(([a, b]) => [a, b + bt[1] * fu]), 1288 + sg, 3.4 * L);
+  }
+  const my = ey + 8.2 * fu, talk = o.talk && !blink, op = talk ? Math.max(0, Math.sin(T * 13) * .6 + Math.sin(T * 7.3) * .5) : 0;
+  if (face === 'wow' || op > .15) { const w = (face === 'wow' ? 2.6 : 3.4 + op) * fu, h = (face === 'wow' ? 3.4 : 1 + op * 2.6) * fu;
+    ink(c, ell(gx + look * fu, my, w, h, 16), 1295, 2.6 * L, '#5a1d2a'); ink(c, ell(gx + look * fu, my + h * .45, w * .55, h * .4, 10), 1296, 0, '#e0707a'); }
+  else if (face === 'happy') stroke(c, ell(gx, my - 1.4 * fu, 4.2 * fu, 2.2 * fu, 10, Math.PI * .1, Math.PI * .85), 1297, 2.8 * L);
+  else if (face === 'worry') stroke(c, [[gx - 3.6 * fu, my], [gx - 1.8 * fu, my - .8 * fu], [gx, my], [gx + 1.8 * fu, my - .8 * fu], [gx + 3.6 * fu, my]], 1298, 2.6 * L);
+  else stroke(c, [[gx - 3.2 * fu, my - .2 * fu], [gx + .5 * fu, my + .3 * fu], [gx + 3.2 * fu, my - .6 * fu]], 1299, 2.6 * L);
+}
 function man(c, x, y, h, T, o = {}) {
   const ST = CSTYLES[o.style || CSTYLE] || CSTYLES.doodle;
   const arms = o.arms || ['down', 'down'], face = o.face || 'calm', look = o.look || 0, walk = o.walk || 0, flip = o.flip;
   h *= 1.3; const u = h / 100, L = u / 4.4 * ST.lw, fu = u * ST.head, au = u * ST.arm;
-  const sil = ST.sil, SK = sil ? INK : ST.real ? '#d9a77f' : '#faf7f2', TAN = ST.real ? '#d9a77f' : '#f0d3b0';
+  const sil = ST.sil, SK = sil ? INK : ST.skin || (ST.real ? '#d9a77f' : '#faf7f2'), TAN = ST.real ? '#d9a77f' : '#f0d3b0';
   let suit = o.suit || NAVY; if (o.bare) suit = TAN; if (sil) suit = INK; else if (ST.bright && o.vi != null && !o.bare && !o.sabai) suit = BRIGHT[o.vi % BRIGHT.length];
   const legCol = ST.real && !sil ? (o.skirt ? TAN : (o.pants || '#3a3f4a')) : INK, armCol = ST.real && !sil ? suit : INK, handCol = ST.real && !sil ? TAN : INK;
   const tie = sil ? 'none' : (o.tie || TERRA), hcol = sil ? INK : (o.hairCol || INK);
@@ -493,8 +556,9 @@ function man(c, x, y, h, T, o = {}) {
   if (o.cap) ink(c, ell(hx, hy - hr * .45, hr * 1.02, hr * .7, 16, Math.PI, Math.PI * 2).concat([[hx + hr * 1.6, hy - hr * .45]]), 1258, 3, sil ? INK : o.cap);
   const gx = hx + look * 2 * fu, ey = hy + .5 * fu;
   if (sil) { const blink = ((T + x * .013) % 3.3) < .13; if (!blink) for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4 * fu, ey - fu, 1.4 * fu, 1.4 * fu, 8), 1266 + sg, 0, '#fff', '#fff'); c.restore(); return; }
-  if (o.glasses !== false) { for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4.4 * fu, ey - fu, 3.6 * fu, 3.2 * fu, 12), 1260 + sg, 2.6 * L, '#fff');
+  if (o.glasses !== false && !ST.toonEyes) { for (const sg of [-1, 1]) ink(c, ell(gx + sg * 4.4 * fu, ey - fu, 3.6 * fu, 3.2 * fu, 12), 1260 + sg, 2.6 * L, '#fff');
     stroke(c, [[gx - fu, ey - 1.4 * fu], [gx + fu, ey - 1.4 * fu]], 1263, 2.2 * L); }
+  if (ST.toonEyes) { toonFace(c, gx, ey, fu, L, face, look, T, x, o, SK); c.restore(); return; }
   const blink = ((T + x * .013) % 3.3) < .13, es = ST.eye || 1;
   for (const sg of [-1, 1]) { const ex = gx + sg * 4.4 * fu + look * 1.2 * fu; if (face === 'sleep' || blink) stroke(c, [[ex - 1.6 * fu, ey - .6 * fu], [ex + 1.6 * fu, ey - .6 * fu]], 1264 + sg, 2 * L); else { const r = (face === 'wow' ? 1.1 : 1.5) * es; ink(c, ell(ex, ey - fu, r * fu, r * fu * (es > 1.4 ? 1.2 : 1), 8), 1266 + sg, 0, INK); if (es > 1.4) ink(c, ell(ex + .5 * fu, ey - 1.6 * fu, .55 * fu, .55 * fu, 6), 1268 + sg, 0, '#fff', '#fff'); } }
   if (ST.blush) for (const sg of [-1, 1]) { ink(c, ell(gx + sg * 6.6 * fu, ey + 2.6 * fu, 2 * fu, 1.1 * fu, 8), 1269 + sg, 0, '#ff8f8f', INK, .4); }
@@ -628,7 +692,7 @@ const OBJ = {
   bird: (c, x, y, s) => { bird(c, x, y, 1.6 * s); bird(c, x + 110 * s, y + 50 * s, 1.2 * s); bird(c, x - 120 * s, y + 70 * s, 1.1 * s); }, fish: (c, x, y, s) => fish(c, x, y, 1.6 * s), whale: (c, x, y, s) => whale(c, x, y, s), dinosaur: (c, x, y, s) => dino(c, x, y, s), phone: (c, x, y, s) => phone(c, x, y, 1.4 * s),
   radio_dish: (c, x, y, s) => dish(c, x, y, 1.6 * s), fire: (c, x, y, s) => fire(c, x, y, 1.8 * s), boat: (c, x, y, s) => boat(c, x, y, s), train: (c, x, y, s) => train(c, x, y, s),
 };
-Object.assign(OBJ, { thai_house: (c, x, y, s) => thaiHouse(c, x, y + 160, .9 * s), coconut_tree: (c, x, y, s) => coconut(c, x, y + 200, .8 * s), chedi: (c, x, y, s) => chedi(c, x, y + 200, .8 * s), tuktuk: (c, x, y, s) => tuktuk(c, x, y + 120, .9 * s), elephant: (c, x, y, s) => elephant(c, x, y + 140, s), sampan: (c, x, y, s) => sampan(c, x, y, s) });
+Object.assign(OBJ, { creature: (c, x, y, s, T, o) => toonCreature(c, x, y + 120 * s, 1.1 * s, ({ red: '#e8573a', mint: '#7fd6b0', yellow: '#f2c230', navy: '#7a8ad8', white: '#e8e2f0' })[o && o.color] || '#e98ab8', ((x / 50) | 0)), portal: (c, x, y, s, T, o) => portalFx(c, x, y, 230 * s, BT, popK(BT, (o && o.at) || 0)), thai_house: (c, x, y, s) => thaiHouse(c, x, y + 160, .9 * s), coconut_tree: (c, x, y, s) => coconut(c, x, y + 200, .8 * s), chedi: (c, x, y, s) => chedi(c, x, y + 200, .8 * s), tuktuk: (c, x, y, s) => tuktuk(c, x, y + 120, .9 * s), elephant: (c, x, y, s) => elephant(c, x, y + 140, s), sampan: (c, x, y, s) => sampan(c, x, y, s) });
 Object.assign(OBJ, {
   buffalo: (c, x, y, s) => { c.save(); c.translate(x, y + 120 * s); c.scale(s, s); for (const lx of [-90, -40, 50, 100]) ink(c, rect(lx - 14, -110, 28, 110), 8600 + lx, 4, '#3e3f47'); ink(c, ell(0, -150, 150, 70, 22), 8610, 5, '#4b4c55'); ink(c, ell(150, -170, 55, 45, 16), 8611, 5, '#4b4c55'); stroke(c, [[120, -205], [90, -250], [60, -240]], 8612, 9, '#d8cdb8'); stroke(c, [[175, -205], [205, -250], [235, -240]], 8613, 9, '#d8cdb8'); ink(c, ell(170, -175, 6, 6, 6), 8614, 0, INK); c.restore(); },
   sugar_palm: (c, x, y, s) => coconut(c, x, y + 200, .8 * s), stilt_house: (c, x, y, s) => thaiHouse(c, x, y + 160, .9 * s),
@@ -669,6 +733,15 @@ function noteBox(c, lines, x, y, size, k) {
   c.save(); c.translate(x, y); c.rotate(-.03); c.scale(Math.max(k, .01), Math.max(k, .01));
   ink(c, rect(-w / 2, -h / 2, w, h), 1420, 5, '#fcf2b3');
   L.forEach((l, i) => txt(c, l, 0, -h / 2 + 25 + lh * i + lh / 2, size, INK)); c.restore();
+}
+function botcap(c, s, T, t0) {
+  if (!s) return; const size = 50, lines = wrapLines(c, s, 960, size), lh = size * 1.28, y0 = H0 - 210 - (lines.length - 1) * lh;
+  c.save(); c.globalAlpha = clamp((T - t0) / .08); lines.forEach((l, i) => txt(c, l, W0 / 2, y0 + i * lh, size, '#ffffff', 12, '#2a1633')); c.restore();
+}
+function termTag(c, sc, T) {
+  const i = S.plan ? S.plan.scenes.indexOf(sc) : 0, col = TOONW[sc.bg] || '#9fe0c0', full = `DIM-${String(17 + i * 7).padStart(3, '0')} // ${sc.bg.replace('toon_', '').toUpperCase()}`, n = Math.floor(clamp((T - sc.start) / .9) * full.length);
+  if (n <= 0) return; c.save(); c.font = '54px VT323, monospace'; c.textBaseline = 'top'; const tx = full.slice(0, n) + (Math.floor(T * 3) % 2 ? '_' : '');
+  c.fillStyle = 'rgba(20,10,30,.55)'; c.fillRect(46, 70, c.measureText(full + '_').width + 28, 62); c.fillStyle = col; c.fillText(tx, 60, 76); c.restore();
 }
 function topbar(c, s, T, t0) {
   if (!s) return;
@@ -1237,10 +1310,12 @@ function drawFrame(c, T) {
   if (sc.start > 0) {
     const lt = T - sc.start, tr = sc.trans || 'fade';
     if (tr === 'fade' && !useImg) { const fi = 1 - clamp(lt / .45); if (fi > 0) { c.fillStyle = `rgba(8,10,16,${fi})`; c.fillRect(0, 0, W0, H0); } }
+    else if (tr === 'portal') { const k = ease(clamp(lt / .55)); if (k < 1) portalFx(c, W0 / 2, H0 / 2, H0 * .75 * (1 - k), T, 1); }
     else if (tr === 'flash') { const fi = 1 - clamp(lt / .35); if (fi > 0) { c.fillStyle = `rgba(255,250,235,${fi})`; c.fillRect(0, 0, W0, H0); } }
     else if (tr === 'wipe') { const k = ease(clamp(lt / .5)); if (k < 1) { c.fillStyle = NAVY; c.fillRect(W0 * k, 0, W0 * (1 - k) + 2, H0); stroke(c, [[W0 * k, -10], [W0 * k, H0 + 10]], 5300, 8); } }
   }
-  const cp = capAt(T); if (cp) (vpre().cap === 'mid' ? midcap : topbar)(c, cp.s, T, cp.a);
+  if (RM.toon) termTag(c, sc, T);
+  const cp = capAt(T); if (cp) (vpre().cap === 'mid' ? midcap : vpre().cap === 'bottom' ? botcap : topbar)(c, cp.s, T, cp.a);
   const fo = prog(T, S.dur - .6, S.dur - .05); if (fo > 0) { c.fillStyle = `rgba(0,0,0,${fo})`; c.fillRect(0, 0, W0, H0); }
 }
 
@@ -1437,7 +1512,7 @@ function sanitizePlan(p) {
     if (r.size != null) { const v = +r.size || 0; if (TXT[r.t]) r.size = v >= 10 ? clamp(v, TXT[r.t][0], TXT[r.t][1]) : undefined; else r.size = v > 0 ? clamp(v, .2, 3) : undefined; }
     return r;
   };
-  const CAMS = ['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'pan_up', 'punch', 'shake', 'orbit', 'aerial', 'low', 'top', 'follow', 'crane_up', 'dolly_in'], TRS = ['fade', 'flash', 'wipe', 'cut'];
+  const CAMS = ['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'pan_up', 'punch', 'shake', 'orbit', 'aerial', 'low', 'top', 'follow', 'crane_up', 'dolly_in'], TRS = ['fade', 'flash', 'wipe', 'cut', 'portal'];
   const sc = p.scenes.map(s => ({ img: +s.img || undefined, start: +s.start || 0, end: +s.end || 0, bg: BG[s.bg] ? s.bg : 'paper', fx: ['rain', 'snow', 'embers', 'bubbles', 'dust', 'sparkles', 'confetti', 'speed', 'shooting_stars'].includes(s.fx) ? s.fx : 'none', cam: CAMS.includes(s.cam) ? s.cam : 'none', trans: TRS.includes(s.trans) ? s.trans : 'fade', dark: clamp(+s.dark || 0, 0, .6), items: (Array.isArray(s.items) ? s.items : []).filter(o => o && o.t !== 'man' && o.t !== 'bot').slice(0, 8).map(fixItem) })).sort((a, b) => a.start - b.start);
   sc.forEach((s, i) => {
     const chars = s.items.filter(o => o.t === 'person');
@@ -1538,6 +1613,7 @@ const VPRE = {
   sticker: { name: 'Chibi sticker พื้นตารางกรมท่า', mode: 'sticker', char: 'chibi', prompt: 'chibi sticker style, thick outline, white sticker border, kawaii flat vector character, navy grid background, bold title box', bgs: ['navy_grid'], dir: 'Kawaii chibi sticker look: use navy_grid in almost every scene; a bold "title" box in the first scene and at topic changes; "badge" icons and speech "bubble"s; objects and people look like die-cut stickers (drawn automatically).' },
   popart: { name: 'Pop-art comic 2.5D ตึกแถวไทย', mode: 'pop', char: 'comic', prompt: '2.5D pop-art comic, Thai shophouse street, halftone dots, bold black outline, flat bright colors, speech bubbles', bgs: ['thai_street', 'sunburst', 'city_night'], dir: 'Pop-art comic: thai_street (2.5D Thai shophouse street) as the main setting, sunburst for shocking moments; speech "bubble"s from people in most scenes; punch/shake cams and flash transitions; bright colors.' },
   aiimg: { name: 'ภาพวาด AI (GPT วาดทุกฉาก) + Claude ตัดต่อ', mode: 'images', char: 'flat', cap: 'mid', prompt: 'hand-drawn cartoon illustration, webcomic storybook style, round white head stick-figure characters with simple dot eyes and expressive eyebrows, black ink outlines, soft painted detailed backgrounds, warm natural light, vertical 9:16, no text', bgs: ['paper'], dir: 'IMAGE MODE: the visuals are illustrations painted by GPT, one per scene in SCENE DIRECTIONS. Make exactly one scene object per SCENE DIRECTIONS scene, in the same order, and give each one "img": its scene number (1..N). Its start must be the start time of the narration line it quotes. cam = a slow Ken Burns move: vary zoom_in, zoom_out, pan_left, pan_right, pan_up; use punch or shake only for a shock line. trans: mostly fade, sometimes cut; flash for a twist. bg "paper" (ignored). items: usually none; at most one short "label" or "big" number when the narration states a key fact or number, placed at y 0.2-0.3.' },
+  scifitoon: { name: 'Sci-Fi Sitcom Toon การ์ตูนไซไฟตลก', mode: 'toon', char: 'toon', cap: 'bottom', prompt: 'Adult sci-fi sitcom cartoon: thick boiling dark-purple outlines, flat colours with hard-edged shadow shapes, big white eyes with tiny pupils, elastic mouths, a deadpan duo, a glowing portal between worlds, one palette per world, sci-fi hardware treated as household junk, retro terminal tags', bgs: ['toon_lab', 'toon_jelly', 'toon_office', 'toon_desert', 'toon_space', 'toon_normal'], dir: 'SCI-FI SITCOM TOON (inspired by adult-swim-era sci-fi sitcom cartoons; invent your own cast, never copy any show). Engine: a tiny mundane goal pursued with absurdly big sci-fi means. Cast = a DUO of contrasting "person" kinds (e.g. scientist deadpan with face calm + worker/kid panicking with face worry/wow); every scene shows them reacting. Worlds = bg: toon_lab (sage home lab, junk hardware), toon_jelly (magenta and lime jelly world), toon_office (grey office), toon_desert (orange and teal desert), toon_space (ultraviolet and gold space), toon_normal (beige suspiciously normal suburb, the calm is the joke). Change world when the story jumps, and use trans "portal" for every jump (a swirl wipe); hard "cut" otherwise, no fades. Each new world may get one "creature" object (non-verbal, gross-but-cute). Use the "portal" object (x 0.5, y 0.45, size 0.8-1.2) when someone travels. After every absurd image make a REACTION CLOSE-UP scene: a single person, size 1.7-2.0, x 0.5, cam punch or shake on the key word. Medium two-shot = two people size 1, x 0.3 and 0.7. Text: almost none (subtitles are drawn automatically at the bottom; keep faces above y 0.8); at most one short label. A retro terminal tag is typed in automatically per world.' },
   toon3d: { name: '3D การ์ตูน low-poly หัวกลมขาว (อีสาน)', mode: 'three', char: 'flat', cap: 'mid', prompt: '3D stylized low-poly toon animation, round white head characters with simple line eyes, Thai Isan countryside (cracked dry earth, sugar palms, stilt houses, buffalo), soft cel shading, cinematic 3D camera moves, white subtitles in the middle of the screen', bgs: ['isan', 'field', 'interior', 'village', 'aerial', 'canal', 'temple', 'town'], dir: 'REAL 3D scenes with a moving 3D camera. bg must be a 3D set: isan (dry cracked earth, sugar palms, stilt houses), field (green rice paddies), village, canal (stilt houses by a canal, boat), temple, town (Thai shophouse street, tuk-tuk), interior (wooden room with shelves, jars, radio, lantern), aerial (high above patchwork fields and clouds — pair with cam aerial), sea, desert, forest, forest_night, space, city_night. cam can also be 3D moves: orbit (circle around the subject), aerial (fly high over the land), low (low-angle hero shot), top (top-down), follow (track the moving object, e.g. an airplane with move cross), crane_up, dolly_in. Use people kinds farmer, villager, pilot, kid, woman, old, scientist, soldier, worker, monk... and 3D objects airplane, buffalo, sugar_palm, stilt_house, jar, crate, sack, rocket, ufo, earth, moon, sun, cloud, car, tuktuk, boat, ship, tree, mountain, fire, bird, chedi. Subtitles appear automatically in the MIDDLE of the screen (y 0.62-0.76): keep labels/big text out of that band, prefer few text items, at most one short label per scene.' },
   ayutthaya: { name: 'การ์ตูนไทยโบราณ อยุธยา ริมคลอง', mode: 'thai', char: 'thai', prompt: 'Thai traditional flat cartoon, Ayutthaya era villagers, bold outline, halftone dots, vintage paper texture, 2.5D perspective, Thai stilt house by canal', bgs: ['canal_village', 'thai_village', 'thai_temple', 'rice_field'], dir: 'Ayutthaya-era Thai story: canal_village (stilt house by a canal) and thai_village, thai_temple, rice_field. People: ayutthaya_man, ayutthaya_woman, monk, ancient_soldier, vendor, kid, old. Objects: sampan, thai_house, chedi, coconut_tree, elephant. Speech bubbles for dialogue.' },
 };
