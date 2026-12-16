@@ -1283,8 +1283,13 @@ const TK = (() => {
     } });
     if (C.body === 'hoodie') { shape(spline([[-tw * .7, top + 10], [-tw * .2, top - 30], [tw * .2, top - 30], [tw * .7, top + 10], [0, top + 40]]), { fill: sh(C.top, .9), lw: 6 }); stroke([[-20, top + 30], [-24, top + 110]], 4); stroke([[20, top + 30], [24, top + 110]], 4); }
     if (C.body === 'polo' || C.body === 'shirt' || C.body === 'tee') { shape([[-30, top + 6], [-4, top + 28], [-16, top + 54], [-40, top + 26]], { fill: sh(C.top, 1.12), lw: 5 }); shape([[30, top + 6], [4, top + 28], [16, top + 54], [40, top + 26]], { fill: sh(C.top, 1.12), lw: 5 }); }
+    // neck
+    if (C.hair !== 'bubble') { shape(noodle([4, top + 26], [9, top - 92], 3, 50 * Wd * .9, 44 * Wd * .9), { fill: C.skin, lw: 7, shade: () => fillOnly(R(-200, top - 70, 400, 34), sh(C.skin, .8), { boil: .3 }) });
+      if (C.body === 'polo' || C.body === 'shirt' || C.body === 'tee') { shape([[-30, top + 6], [-4, top + 28], [-16, top + 54], [-40, top + 26]], { fill: sh(C.top, 1.12), lw: 5 }); shape([[30, top + 6], [4, top + 28], [16, top + 54], [40, top + 26]], { fill: sh(C.top, 1.12), lw: 5 }); }
+      if (C.body === 'hoodie') shape(spline([[-tw * .7, top + 10], [-tw * .2, top - 22], [tw * .2, top - 22], [tw * .7, top + 10], [0, top + 40]]), { fill: sh(C.top, .9), lw: 6 });
+      if (C.body === 'cardigan') shape(spline([[-44, top + 4], [0, top - 26], [44, top + 4], [0, top + 18]]), { fill: C.top, lw: 6 }); }
     // head
-    push(); translate(10, top - 120); rotate((P.tilt ?? 0) + (P.talk ? Math.sin(T * 6) * .03 : 0));
+    push(); translate(10, top - (C.hair === 'bubble' ? 120 : 168)); rotate((P.tilt ?? 0) + (P.talk ? Math.sin(T * 6) * .03 : 0));
     head(C, P, ner);
     pop();
     drawArm(shF, arms[1], 1);
