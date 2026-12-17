@@ -1746,14 +1746,25 @@ async function llm(prompt, json, tier = 'complex') {
   if ($('kAnt').value.trim()) return claudeAPI(prompt, json);
   return gpt(prompt, json);
 }
-async function planClaude() {
+async function planPart(part) {
   const capList = S.caps.map(c => `[${c.a.toFixed(1)}-${c.b.toFixed(1)}] ${c.s}`).join('\n');
   const userPrompt = $('stylePrompt').value.trim() || DEFAULT_STYLE;
   const src = S.align ? 'ElevenLabs voice (timings measured per character, exact)' : 'uploaded MP3 (timings aligned to pauses in the audio)';
   const scn = $('scenes').value.trim();
   const prompt = `คำสั่งจากผู้ใช้ (ทำตามนี้เป็นหลัก):\n${userPrompt}\n\n${scn ? `SCENE DIRECTIONS written for this script (ภาพแต่ละช่วงต้องตรงตามนี้; match each scene to the narration lines it quotes, use its place/characters/objects/camera, translated into the allowed bg / items / cam values; ignore the English Prompt lines):\n${scn}\n\n` : ''}You are making this clip: a 9:16 Thai short in the visual style described above (no host characters; the yellow caption bar on top is drawn automatically from the subtitles below). You are the director and the editor.\nGenre: ${genre().name}. Genre direction: ${genre().design}\nVISUAL STYLE PRESET: ${vpre().name}. ${vpre().dir} (This visual style overrides any background suggestions in the genre direction.)\n\nTHE AUDIO FILE: ${src}, total length DURATION=${S.dur.toFixed(2)} seconds. Its narration, line by line with start-end seconds:\n${capList}\n\n${SCHEMA_DOC}`;
   $('pStat').textContent = engine() + ' กำลังออกแบบฉากและตัดต่อ…';
-  return await llm(prompt, true, 'complex');
+  return await llm(part ? prompt + `\n\nTHIS REQUEST IS PART ${part.k + 1} OF ${part.n} (the clip is planned in parts so the answer stays short): output ONLY the scenes for the narration lines between ${part.a.toFixed(1)}s and ${part.b.toFixed(1)}s — the first scene starts at ${part.a.toFixed(1)}, the last one ends at ${part.b.toFixed(1)}. Keep every scene tied to the exact lines it covers.${part.prev ? ' The previous part ended in this place (reuse the same world object if the story is still there): ' + JSON.stringify(part.prev).slice(0, 1500) : ''}` : prompt, true, 'complex');
+}
+async function planClaude() {
+  const caps = S.caps; if (caps.length <= 12) return await planPart(null);
+  const n = Math.ceil(caps.length / 10), size = Math.ceil(caps.length / n), all = [], warns = []; let title = '', prev = null;
+  for (let k = 0; k < n; k++) { const i0 = k * size; if (i0 >= caps.length) break; const a = k ? caps[i0].a : 0, b = i0 + size < caps.length ? caps[i0 + size].a : S.dur;
+    $('pStat').textContent = `${engine()} กำลังออกแบบฉาก ส่วน ${k + 1}/${n}…`;
+    let r = null; for (let tr = 0; tr < 2 && !r; tr++) { try { r = await planPart({ a, b, k, n, prev }); if (!r || !Array.isArray(r.scenes) || !r.scenes.length) r = null; } catch (e) { if (tr) throw e; } }
+    if (!r) throw new Error('ออกแบบฉากส่วน ' + (k + 1) + ' ไม่สำเร็จ');
+    const sc = r.scenes.filter(x => +x.start >= a - 1 && +x.start < b - .2).sort((x, y) => x.start - y.start); if (!sc.length) sc.push({ ...r.scenes[0], start: a }); sc[0].start = a;
+    all.push(...sc); title = title || r.title; warns.push(...(r.warnings || [])); const lw = [...sc].reverse().find(x => x.world); prev = lw ? lw.world : prev; }
+  return { title, warnings: warns, scenes: all };
 }
 const KW = [[/ยานอวกาศ|ยาน/, { t: 'obj', kind: 'spaceship', move: 'cross' }], [/จรวด/, { t: 'obj', kind: 'rocket', move: 'rise' }], [/หลุมดำ/, { t: 'obj', kind: 'blackhole' }], [/ดาราจักร|กาแล็กซี/, { t: 'obj', kind: 'galaxy' }], [/ดวงจันทร์/, { t: 'obj', kind: 'moon' }], [/ดวงอาทิตย์/, { t: 'obj', kind: 'sun' }], [/ดาวอังคาร/, { t: 'obj', kind: 'redplanet' }], [/ดาวเคราะห์/, { t: 'obj', kind: 'planet' }], [/โลก/, { t: 'obj', kind: 'earth' }], [/ดาวฤกษ์|ดวงดาว/, { t: 'obj', kind: 'star' }], [/UFO|ยูเอฟโอ|จานบิน/i, { t: 'obj', kind: 'ufo', move: 'cross' }], [/มนุษย์ต่างดาว|เอเลียน/, { t: 'obj', kind: 'alien' }], [/ดาวเทียม/, { t: 'obj', kind: 'satellite', move: 'orbit' }], [/กล้องโทรทรรศน์วิทยุ|สัญญาณ|คลื่นวิทยุ/, { t: 'obj', kind: 'radio_dish' }], [/กล้องโทรทรรศน์/, { t: 'obj', kind: 'telescope' }], [/ผี|วิญญาณ/, { t: 'obj', kind: 'ghost' }], [/เครื่องบิน/, { t: 'obj', kind: 'airplane', move: 'cross' }], [/รถไฟ/, { t: 'obj', kind: 'train', move: 'cross' }], [/เรือ/, { t: 'obj', kind: 'ship' }], [/รถ/, { t: 'obj', kind: 'car', move: 'cross' }], [/ภูเขาไฟ/, { t: 'obj', kind: 'volcano' }], [/ภูเขา/, { t: 'obj', kind: 'mountain' }], [/ถ้ำ|ใต้ดิน/, { t: 'obj', kind: 'cave' }], [/พีระมิด/, { t: 'obj', kind: 'pyramid' }], [/ปราสาท/, { t: 'obj', kind: 'castle' }], [/วัด|วิหาร/, { t: 'obj', kind: 'temple' }], [/ไดโนเสาร์/, { t: 'obj', kind: 'dinosaur' }], [/วาฬ/, { t: 'obj', kind: 'whale', move: 'cross' }], [/ปลา/, { t: 'obj', kind: 'fish', move: 'cross' }], [/นก/, { t: 'obj', kind: 'bird', move: 'cross' }], [/หมา|สุนัข/, { t: 'obj', kind: 'dog' }], [/แมว/, { t: 'obj', kind: 'cat' }], [/ไฟไหม้|เปลวไฟ|ไฟ/, { t: 'obj', kind: 'fire' }], [/เงิน|ราคา|บาท/, { t: 'obj', kind: 'money' }], [/บ้าน/, { t: 'obj', kind: 'house' }], [/ต้นไม้|ป่า/, { t: 'obj', kind: 'tree' }], [/หนังสือ|บันทึก/, { t: 'obj', kind: 'book' }], [/โทรศัพท์|มือถือ/, { t: 'obj', kind: 'phone' }], [/DNA|ดีเอ็นเอ|พันธุกรรม/i, { t: 'obj', kind: 'dna' }], [/หัวใจ/, { t: 'obj', kind: 'heart' }], [/นักบินอวกาศ/, { t: 'person', kind: 'astronaut' }], [/นักวิทยาศาสตร์|นักวิจัย|นักดาราศาสตร์/, { t: 'person', kind: 'scientist' }], [/ทหาร|กองทัพ/, { t: 'person', kind: 'soldier' }], [/นักบิน/, { t: 'person', kind: 'pilot' }], [/ผู้หญิง|หญิงสาว/, { t: 'person', kind: 'woman' }], [/เด็ก/, { t: 'person', kind: 'kid' }], [/ชาวบ้าน|ผู้คน|ประชาชน/, { t: 'crowd', n: 5 }], [/คนงาน/, { t: 'person', kind: 'worker' }]];
 function planImgQuick() {
@@ -1763,8 +1774,27 @@ function planImgQuick() {
   const cams = ['zoom_in', 'pan_left', 'zoom_out', 'pan_right', 'pan_up'];
   return { title: '', warnings: [], scenes: P.map((p, k) => ({ img: p.n, start: k ? caps[starts[k]].a : 0, end: 0, bg: 'paper', cam: cams[k % 5], trans: k % 4 === 3 ? 'cut' : 'fade', items: [] })) };
 }
+function planToonQuick() {
+  const P = parseScenes($('scenes').value).scenes, caps = S.caps; if (!caps.length) return null;
+  const list = P.length ? P : caps.filter((c, i) => i % 2 === 0).map((c, i) => ({ n: i + 1, quote: c.s, desc: c.s }));
+  const norm = x => String(x).replace(/[\s«»"'“”.,!?]/g, ''); let ci = 0; const starts = [];
+  list.forEach((p, k) => { const q = norm(p.quote).slice(0, 8); let f = -1; if (q) for (let j = ci; j < caps.length; j++) if (norm(caps[j].s).includes(q)) { f = j; break; } if (f < 0) f = Math.min(caps.length - 1, Math.max(ci, Math.round(k * caps.length / list.length))); starts.push(f); ci = f + (k ? 1 : 0); });
+  const PAL = [['#ff9ccf', '#ffb0d8', '#e0569b'], ['#9fd0f0', '#bfe0f5', '#c9a36a'], ['#22104a', '#371c72', '#5a3d8a'], ['#ff9a4a', '#f57a38', '#f7b45c'], ['#b4caa8', '#a8c09c', '#6e7f66'], ['#efe4cc', '#e7dabe', '#cbb68c'], ['#0d1a3a', '#24356a', '#2f4a3a']];
+  const pk = ['farmer', 'villager', 'pilot', 'astronaut', 'scientist', 'soldier', 'monk', 'kid', 'woman', 'old'];
+  let lastKey = '';
+  return { title: '', warnings: ['วางฉากแบบอัตโนมัติจากพรอมต์ฉาก (ไม่ได้ใช้ Claude ออกแบบ)'], scenes: list.map((p, k) => {
+    const txt = p.desc + ' ' + p.quote + ' ' + caps.slice(starts[k], starts[k + 1] ?? caps.length).map(c => c.s).join(' ');
+    const hits = KW.filter(([re]) => re.test(txt)).map(([, it]) => it), objs = hits.filter(h => h.t === 'obj').map(h => h.kind), ppl = hits.filter(h => h.t === 'person').map(h => h.kind);
+    const key = objs.slice(0, 2).join(','), pal = PAL[(k + (key === lastKey ? 0 : 1)) % PAL.length]; lastKey = key;
+    const props = objs.slice(0, 3).map((kind, i) => ({ k: kind, x: [.2, .8, .5][i], s: .9 }));
+    const close = k % 3 === 2, kinds = ppl.length ? ppl : ['scientist', 'worker'];
+    return { start: k ? caps[starts[k]].a : 0, bg: 'toon_lab', world: { sky: [pal[0], pal[1]], ground: pal[2], horizon: .66, tag: ['DIM ' + String.fromCharCode(65 + k % 26) + '-' + (k * 7 + 3), String(p.desc || p.quote).slice(0, 24)], tagColor: shadeHex(pal[2], .8).replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g, b) => '#' + [r, g, b].map(v => (+v).toString(16).padStart(2, '0')).join('')), props }, cam: close ? 'punch' : ['none', 'zoom_in', 'pan_left', 'pan_right'][k % 4], trans: k && key !== lastKey ? 'portal' : 'cut',
+      items: close ? [{ t: 'person', kind: kinds[0] === 'scientist' ? 'worker' : kinds[0], x: .5, size: 1.8, face: 'wow', talk: true }] : [{ t: 'person', kind: kinds[0], x: .3, face: 'calm', talk: true }, { t: 'person', kind: kinds[1] || 'worker', x: .72, face: k % 2 ? 'worry' : 'wow' }] };
+  }) };
+}
 function planQuick() {
   if (RM.images) { const q = planImgQuick(); if (q) return q; }
+  if (RM.toon) { const q = planToonQuick(); if (q) return q; }
   const sc = [], caps = S.caps; const bgs = vpre().bgs || ({ space: ['space', 'room_night', 'moon', 'lab', 'sky'], mystery: ['room_night', 'desert', 'city_night', 'space'], horror: ['night_forest', 'room_night', 'city_night'], history: ['paper', 'desert', 'office', 'ocean'], story: ['room_night', 'forest', 'night_forest'], facts: ['room_day', 'office', 'lab', 'sky'], nature: ['forest', 'ocean', 'desert', 'sky'], money: ['office', 'city_night', 'room_day'] })[$('genre').value] || ['room_day', 'room_night', 'space', 'office', 'sky', 'lab'];
   let i = 0, n = 0;
   while (i < caps.length) {
@@ -2305,7 +2335,7 @@ async function doAuto() {
     if (RM.images && (!IMG.list.length || IMG.list.some(x => x.status !== 'ok') || parseScenes($('scenes').value).scenes.some((p, i) => !IMG.list[i] || IMG.list[i].prompt !== p.prompt))) { say('GPT กำลังวาดภาพทุกฉาก (นานหน่อย)…'); if (!(await genImages(true))) throw new Error($('imStat').textContent); }
     say(`3/5 ส่งเสียงให้ ${engine()} ทำคลิปตามพรอมต์ของคุณ (ออกแบบฉาก + ตัดต่อ)…`);
     await buildPlan(true);
-    if (!S.real || !S.plan || S.plan.scenes.length < 2) { say('3/5 ออกแบบด้วย AI ไม่สำเร็จ ใช้แบบอัตโนมัติแทน…'); await buildPlan(false); }
+    if (!S.real || !S.plan || S.plan.scenes.length < 2) { say('3/5 Claude ออกแบบไม่สำเร็จ (' + ($('pStat').textContent || '').slice(0, 80) + ') ใช้แบบอัตโนมัติจากพรอมต์ฉากแทน…'); await buildPlan(false); }
     if (!S.real) throw new Error($('pStat').textContent);
     say('4/5 กำลังเรนเดอร์คลิป MP4…'); S.blob = null; await doExport();
     if (!S.blob) throw new Error($('eStat').textContent);
