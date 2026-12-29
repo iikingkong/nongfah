@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>โต๊ะข่าวบันเทิง AI</title>
+<meta name="claude:search" content="A Thai entertainment-news clip maker. AI searches the web for today's Thai showbiz stories, the person picks some, AI writes and fact-checks a short script, a voice-over is added, and the page edits a vertical 9:16 news-graphics video with captions to save as MP4. Hot pink, yellow and purple studio look. Similar to an automatic news video or Shorts generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700;800&family=Anuphan:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1d0a2b);--ink:light-dark(#1c0f1f,#fdf3f7);--mut:light-dark(#66566b,#c5b2cd);--line:light-dark(#dccfe0,#51336a);--soft:light-dark(#fff1c2,#38194f);--pink:#e30b4b;--yel:#ffd91f;--dk:#1c0f1f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Anuphan,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Kanit,Anuphan,system-ui;line-height:1.2;margin:0}
+h2{font-size:26px;font-weight:700}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+input:not([type=checkbox]):not([type=file]):not([type=range]),select,textarea{width:100%;min-height:46px;padding:9px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg)}
+textarea{resize:vertical;line-height:1.55}
+button{cursor:pointer;min-height:46px;padding:9px 16px;border:1.5px solid var(--ink);border-radius:8px;background:transparent;font-weight:600}
+button.go{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid light-dark(#7a35b5,#ffd91f);outline-offset:2px}
+label.f{display:block;font-size:14px;color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.st{min-height:1.6em;font-size:15px;margin:10px 0 0;overflow-wrap:anywhere}
+.mut{color:var(--mut);font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--pink);color:#fff;position:relative;overflow:hidden}
+header .in{max-width:1240px;margin:auto;padding:20px 16px 22px;display:flex;gap:6px 24px;align-items:end;flex-wrap:wrap;justify-content:space-between;position:relative}
+header svg{position:absolute;right:0;top:0;height:100%;width:46%}
+h1{font-size:clamp(32px,6vw,48px);font-weight:800}
+header p{margin:0;max-width:34em}
+#goApi{background:var(--dk);color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px;min-height:44px}
+#mode{background:var(--yel);color:var(--dk);padding:4px 12px;border-radius:6px;font-weight:600;font-size:14px}
+main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:36px;align-items:start}
+.left{display:grid;gap:38px}
+@media(max-width:600px){header svg{width:30%}header p{max-width:15em}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><svg viewBox="0 0 400 140" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M400 0 120 0 300 140 400 140Z" fill="#ff4d7d"/><path d="M400 0 260 0 360 140 400 140Z" fill="#ffd91f"/></svg><div class="in"><div><h1>โต๊ะข่าวบันเทิง AI</h1><p>หาข่าว เขียนบท พากย์เสียง ตัดต่อเป็นคลิปแนวตั้ง</p></div><nav class="row" aria-label="หน้า"><span id="mode">กำลังเช็ก AI…</span><a id="goApi" href="#api">ตั้งค่า API</a></nav></div></header>
+<main id="work">
+<div class="left">
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.steps{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+.steps li{border-top:6px solid var(--line);padding-top:4px;font-size:14px;color:var(--mut)}
+.steps .on{border-color:var(--yel);color:var(--ink);font-weight:700}.steps .ok{border-color:var(--pink);color:var(--ink)}
+.news{list-style:none;margin:16px 0 0;padding:0;border-top:1.5px solid var(--ink)}
+.news li{border-bottom:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:44px minmax(0,1fr)}
+.news input{width:24px;height:24px;margin:4px 0 0;accent-color:var(--pink)}
+.news h3{font-size:19px;font-weight:700}
+.news label{cursor:pointer;display:block}
+.news p{margin:4px 0}
+.src{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.src a{color:light-dark(#a80038,#ff9dba);padding:6px 0}
+.tag{font-size:14px;font-weight:600;background:var(--soft);padding:1px 8px;border-radius:5px;margin-right:6px}
+</style>
+<section aria-labelledby="h-find">
+<h2 id="h-find">เลือกข่าว</h2>
+<div class="grid">
+<label class="f">เรื่องที่อยากได้ (เว้นว่างได้)<input id="q" placeholder="เช่น ละครใหม่ คอนเสิร์ต" autocomplete="off"></label>
+<label class="f">ช่วงเวลา<select id="range"><option value="24 ชั่วโมงล่าสุด">24 ชั่วโมง</option><option value="3 วันล่าสุด" selected>3 วัน</option><option value="7 วันล่าสุด">7 วัน</option></select></label>
+<label class="f">หมวด<select id="cat"><option>ทุกหมวดบันเทิงไทย</option><option>ละครและซีรีส์</option><option>ภาพยนตร์</option><option>เพลงและคอนเสิร์ต</option><option>ดาราและคนดัง</option><option>งานประกาศรางวัลและอีเวนต์</option></select></label>
+<label class="f">ความยาวคลิป<select id="len"><option value="30">30 วินาที</option><option value="60" selected>1 นาที</option><option value="90">1 นาทีครึ่ง</option><option value="165">2:45 นาที</option></select></label>
+<label class="f">น้ำเสียง<select id="tone"><option value="สนุก กระชับ เป็นกันเอง">สนุก เป็นกันเอง</option><option value="ผู้ประกาศข่าว สุภาพ น่าเชื่อถือ">ผู้ประกาศข่าว</option><option value="ตื่นเต้น เร็ว แบบคลิปสั้น">ตื่นเต้น เร็ว</option></select></label>
+</div>
+<div class="row"><button class="go" id="bAuto">ทำคลิปอัตโนมัติ</button><button id="bFind">หาข่าวมาให้เลือกเอง</button><button id="bStop" hidden>หยุดหลังขั้นนี้</button></div>
+<p class="mut" style="margin:10px 0 0">อัตโนมัติจะเลือกข่าวเด่น 1 เรื่อง เขียนบท ตรวจ ใส่ภาพ พากย์ และตัดต่อจนได้ไฟล์ เปิดหน้านี้ค้างไว้จนเสร็จ</p>
+<ol class="steps" id="steps" hidden></ol>
+<p class="st" id="aStat" role="status"></p>
+<p class="st" id="fStat" role="status"></p>
+<ul class="news" id="news" hidden></ul>
+<div id="writeBox" hidden style="margin-top:14px">
+<button class="go" id="bWrite">เขียนบทจากข่าวที่เลือก</button>
+<p class="st" id="wStat" role="status"></p>
+</div>
+</section>
+<style>
+.sc{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:8px}
+.sc header{all:unset;display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mut)}
+.sc header button{min-height:44px;border:0;padding:4px 8px;text-decoration:underline}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+.bad{background:light-dark(#ffe1e9,#5a1130);padding:10px 12px;border-radius:8px;margin:0;font-size:15px}
+.med{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;background:var(--soft);border-radius:8px;padding:8px}
+.med .th{width:84px;height:104px;border-radius:6px;object-fit:cover;background:var(--line)}
+.med p{margin:0;font-size:14px;overflow-wrap:anywhere}.med a{color:inherit}
+.med button{min-height:44px;padding:4px 10px;font-size:14px}
+.med .row{gap:6px;margin-top:4px}
+.sum{background:var(--soft);padding:12px 14px;border-radius:8px;margin:14px 0}
+</style>
+<section aria-labelledby="h-sc">
+<h2 id="h-sc">ตรวจบท</h2>
+<p class="sum" id="demoNote">บทด้านล่างเป็นข่าวสมมติไว้ดูตัวอย่างหน้าตาคลิป หาข่าวจริงแล้วบทใหม่จะมาแทน</p>
+<p class="st" id="cStat" role="status"></p>
+<div id="scenes"></div>
+<div class="row"><button id="bCheck">ให้ AI ตรวจข้อเท็จจริงอีกรอบ</button><button id="bAdd">เพิ่มฉาก</button></div>
+<div class="row" style="margin-top:14px"><button class="go" id="bMedia">ให้ AI หารูปและคลิปใส่ทุกฉาก</button></div>
+<p class="st" id="mStat" role="status"></p>
+<p class="mut">รูปคนและสถานที่จาก <a href="https://commons.wikimedia.org" target="_blank" rel="noopener" style="color:inherit">Wikimedia Commons</a> คลิปประกอบจาก <a href="https://www.pexels.com" target="_blank" rel="noopener" style="color:inherit">Pexels</a> ตรวจว่ารูปตรงคนก่อนอนุมัติ</p>
+<input type="file" id="one" accept="image/*,video/*" hidden>
+</section>
+<section aria-labelledby="h-v">
+<h2 id="h-v">เสียงพากย์และตัดต่อ</h2>
+<div class="grid">
+<label class="f">ชื่อช่องบนคลิป<input id="chan" value="ข่าวบันเทิง" maxlength="22"></label>
+</div>
+<p class="row"><label class="row"><input type="checkbox" id="music" checked style="width:22px;height:22px;accent-color:var(--pink)"> ดนตรีคลอเบา ๆ</label></p>
+<p class="mut" id="vNote"></p>
+<div class="row"><button class="go" id="bMake">อนุมัติบท แล้วทำเสียงและคลิป</button>
+<label class="up"><input type="file" id="mp3" accept="audio/*,.mp3,.m4a,.wav" hidden><button type="button" id="bMp3">ใส่ไฟล์เสียงเอง</button></label>
+<input type="file" id="pics" accept="image/*,video/*" multiple hidden><button type="button" id="bPics">ใส่รูปหรือคลิปของตัวเอง</button></div>
+<p class="mut" id="pStat">เลือกหลายไฟล์ได้ ไฟล์แรกลงฉากแรกตามลำดับ ใช้เฉพาะไฟล์ที่มีสิทธิ์ใช้</p>
+<p class="st" id="vStat" role="status"></p>
+</section>
+</div>
+<style>
+aside{position:sticky;top:16px;display:grid;gap:12px}
+@media(max-width:900px){aside{position:static;max-width:420px;width:100%;margin:auto}}
+#cv{width:100%;aspect-ratio:9/16;display:block;border-radius:10px;background:var(--pink)}
+#seek{flex:1 1 0;width:0;accent-color:var(--pink);min-height:32px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--pink)}
+#outVid{width:100%;border-radius:10px;display:none}
+</style>
+<aside aria-label="ตัวอย่างคลิป">
+<canvas id="cv" width="540" height="960"></canvas>
+<div class="row" style="flex-wrap:nowrap"><button id="bPlay" aria-label="เล่นหรือหยุด">เล่น</button><input type="range" id="seek" min="0" max="1000" value="0" aria-label="เลื่อนเวลา"><span id="tm" class="mut" style="white-space:nowrap">0:00</span></div>
+<div class="row"><select id="res" aria-label="ความละเอียด" style="flex:1"><option value="720">720p เร็วกว่า</option><option value="1080" selected>1080p คมกว่า</option></select><button id="bExport" disabled>สร้างไฟล์ MP4</button></div>
+<div class="bar"><i id="prog"></i></div>
+<p class="st" id="eStat" role="status">ยังไม่มีเสียงพากย์ ตอนนี้ดูภาพตัวอย่างได้</p>
+<video id="outVid" controls playsinline></video>
+<button class="go" id="bSave" disabled>บันทึกคลิป</button>
+<div id="capBox" hidden><label class="f">แคปชั่น<textarea id="cap" rows="7"></textarea></label><button id="bCopy">คัดลอกแคปชั่น</button></div>
+</aside>
+</main>
+<style>
+#api{max-width:1240px;margin:auto;padding:26px 16px 70px}
+#api .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+#api .top a,.svc a{color:light-dark(#a80038,#ff9dba);padding:10px 0}
+#need{background:var(--soft);border-radius:8px;padding:12px 14px;margin:16px 0}
+.svcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 40px}
+.svc{border-top:1.5px solid var(--ink);padding:18px 0 26px}.svc h3{font-size:22px}.svc p{margin:4px 0 12px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ck{font-size:14px;font-weight:600;padding:3px 10px;border-radius:5px;background:var(--line)}
+.ck.ok{background:#0a6b52;color:#fff}.ck.bad2{background:var(--pink);color:#fff}.ck.set{background:var(--yel);color:var(--dk)}
+.kr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:2px 0 10px}
+.svc .grid{margin:4px 0 0}
+</style>
+<div id="api" hidden>
+<div class="top"><h2 id="h-api" tabindex="-1">ตั้งค่า API</h2><a href="#news">กลับไปทำคลิป</a></div>
+<p id="need" role="status"></p>
+<label class="f" style="max-width:440px">AI ที่ใช้หาข่าวและเขียนบท<select id="eng"><option value="gpt">GPT (OpenAI)</option><option value="claude">Claude (Anthropic)</option></select></label>
+<div class="svcs" style="margin-top:22px">
+<section class="svc" id="c-kOai"><div class="hd"><h3>OpenAI</h3><span class="ck" id="s-kOai">ยังไม่ได้ใส่</span></div><p>หาข่าว เขียนบท ตรวจข้อเท็จจริง และเลือกภาพ</p>
+<label class="f" for="kOai">API key</label><div class="kr"><input id="kOai" type="password" placeholder="sk-…" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-show="kOai">แสดง</button></div>
+<div class="row"><button type="button" class="go" data-test="kOai">บันทึกและทดสอบ</button><button type="button" data-del="kOai">ลบ key</button><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">ขอ key</a></div><p class="st" id="r-kOai" role="status"></p><div class="grid"><label class="f">รุ่น GPT<input id="mGpt" list="l-gpt" placeholder="เลือกให้อัตโนมัติ" autocomplete="off"><datalist id="l-gpt"></datalist></label></div></section>
+<section class="svc" id="c-kAnt"><div class="hd"><h3>Anthropic</h3><span class="ck" id="s-kAnt">ยังไม่ได้ใส่</span></div><p>ใช้แทน OpenAI ได้ ใส่ตัวใดตัวหนึ่งก็พอ</p>
+<label class="f" for="kAnt">API key</label><div class="kr"><input id="kAnt" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-show="kAnt">แสดง</button></div>
+<div class="row"><button type="button" class="go" data-test="kAnt">บันทึกและทดสอบ</button><button type="button" data-del="kAnt">ลบ key</button><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">ขอ key</a></div><p class="st" id="r-kAnt" role="status"></p><div class="grid"><label class="f">รุ่น Claude<input id="mAnt" list="l-ant" placeholder="เลือกให้อัตโนมัติ" autocomplete="off"><datalist id="l-ant"></datalist></label></div></section>
+<section class="svc" id="c-kEl"><div class="hd"><h3>ElevenLabs</h3><span class="ck" id="s-kEl">ยังไม่ได้ใส่</span></div><p>เสียงพากย์</p>
+<label class="f" for="kEl">API key</label><div class="kr"><input id="kEl" type="password" placeholder="sk_…" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-show="kEl">แสดง</button></div>
+<div class="row"><button type="button" class="go" data-test="kEl">บันทึกและทดสอบ</button><button type="button" data-del="kEl">ลบ key</button><a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">ขอ key</a></div><p class="st" id="r-kEl" role="status"></p><div class="grid"><label class="f">เสียงจากบัญชีของคุณ<select id="voices"><option value="">กดทดสอบเพื่อโหลดรายชื่อ</option></select></label><label class="f">Voice ID<input id="vEl" value="pNInz6obpgDQGcFmaJgB" autocomplete="off"></label><label class="f">รุ่นเสียง<input id="mEl" value="eleven_v3" autocomplete="off"></label></div></section>
+<section class="svc" id="c-kPx"><div class="hd"><h3>Pexels</h3><span class="ck" id="s-kPx">ยังไม่ได้ใส่</span></div><p>คลิปและภาพประกอบ ไม่ใส่ก็ทำคลิปได้</p>
+<label class="f" for="kPx">API key</label><div class="kr"><input id="kPx" type="password" placeholder="key จาก Pexels" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-show="kPx">แสดง</button></div>
+<div class="row"><button type="button" class="go" data-test="kPx">บันทึกและทดสอบ</button><button type="button" data-del="kPx">ลบ key</button><a href="https://www.pexels.com/api/" target="_blank" rel="noopener">ขอ key ฟรี</a></div><p class="st" id="r-kPx" role="status"></p></section>
+</div>
+<p class="mut">key เก็บในเบราว์เซอร์เครื่องนี้และส่งตรงไปที่บริการนั้น ๆ เท่านั้น ใช้ร่วมกับ Doodle Clip Studio บนเว็บเดียวกัน ถ้าลบที่นี่ ที่นั่นก็หายด้วย อย่าใส่ key บนเครื่องของคนอื่น และตั้งวงเงินใช้จ่ายไว้ที่ OpenAI กับ Anthropic</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const W0 = 1080, H0 = 1920, FPS = 30, INK = '#1c0f1f';
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const eOut = k => 1 - Math.pow(1 - clamp(k), 3);
+const back = k => { k = clamp(k); return 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2); };
+const fmt = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+const el = (t, p = {}, ...ch) => { const e = Object.assign(document.createElement(t), p); e.append(...ch); return e; };
+const IN_CLAUDE = !!(window.claude && window.claude.use);
+const S = { news: [], links: new Set(), plan: null, voice: null, buf: null, align: null, caps: [], tl: [], dur: 1, t: 0, playing: false, mode: 'still', filename: 'entertainment_news.mp4' };
+const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
+
+/* ---------- text ---------- */
+const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+const words = s => seg ? [...seg.segment(s)].map(x => x.segment) : s.split(/(\s+)/);
+function wrap(c, s, maxW) {
+  const out = []; let cur = '';
+  for (const w of words(String(s).trim())) { if (cur && c.measureText((cur + w).trim()).width > maxW) { out.push(cur.trim()); cur = w; } else cur += w; }
+  if (cur.trim()) out.push(cur.trim()); return out;
+}
+function captionBits(s) { // short subtitle pieces, cut at spaces first and at Thai word edges when needed
+  const out = []; let cur = '';
+  for (const p of s.trim().split(/\s+/)) {
+    if ((cur + ' ' + p).trim().length <= 34) { cur = (cur + ' ' + p).trim(); continue; }
+    if (cur) out.push(cur); cur = '';
+    if (p.length <= 38) { cur = p; continue; }
+    for (const w of words(p)) { if ((cur + w).length > 32 && cur) { out.push(cur); cur = w; } else cur += w; }
+  }
+  if (cur) { if (cur.length < 7 && out.length) out[out.length - 1] += ' ' + cur; else out.push(cur); }
+  return out;
+}
+
+/* ---------- drawing ---------- */
+const PAL = [
+  { bg: '#f0144f', fg: '#ffffff', slab: '#ffd91f', st: INK, d: '#ff4d7d', ic: '#ffffff', ic2: INK },
+  { bg: '#ffd91f', fg: INK, slab: INK, st: '#ffffff', d: '#ffe873', ic: '#f0144f', ic2: '#ffffff' },
+  { bg: '#2b0f40', fg: '#ffffff', slab: '#f0144f', st: '#ffffff', d: '#45205f', ic: '#ffd91f', ic2: INK },
+  { bg: '#0093a3', fg: '#ffffff', slab: '#ffffff', st: INK, d: '#1fadbb', ic: '#ffd91f', ic2: INK }];
+const ICONS = {
+  mic(c) { rr(c, -70, -190, 140, 240, 70); c.fill(); c.lineWidth = 26; c.beginPath(); c.arc(0, -20, 120, 0, Math.PI); c.stroke(); ln(c, 0, 100, 0, 180); ln(c, -80, 185, 80, 185); alt(c, () => { for (let i = 0; i < 3; i++) c.fillRect(-40, -130 + i * 45, 80, 14); }); },
+  film(c) { rr(c, -190, -90, 380, 250, 24); c.fill(); c.save(); c.translate(-190, -100); c.rotate(-.18); c.fillRect(0, -70, 380, 62); alt(c, () => { for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(20 + i * 95, -70); c.lineTo(65 + i * 95, -70); c.lineTo(40 + i * 95, -8); c.lineTo(-5 + i * 95, -8); c.fill(); } }); c.restore(); alt(c, () => { c.beginPath(); c.moveTo(-40, -20); c.lineTo(70, 40); c.lineTo(-40, 100); c.fill(); }); },
+  tv(c) { c.lineWidth = 18; ln(c, 0, -110, -80, -200); ln(c, 0, -110, 80, -200); rr(c, -200, -110, 400, 270, 36); c.fill(); alt(c, () => { rr(c, -165, -78, 270, 206, 22); c.fill(); c.beginPath(); c.arc(152, -30, 20, 0, 7); c.arc(152, 40, 20, 0, 7); c.fill(); }); },
+  music(c) { c.lineWidth = 28; ln(c, -80, 120, -80, -130); ln(c, 130, 80, 130, -170); c.beginPath(); c.moveTo(-94, -130); c.lineTo(144, -184); c.lineTo(144, -110); c.lineTo(-94, -56); c.fill(); c.beginPath(); c.ellipse(-125, 125, 62, 46, -.3, 0, 7); c.fill(); c.beginPath(); c.ellipse(85, 85, 62, 46, -.3, 0, 7); c.fill(); },
+  star(c) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 88 : 205; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); },
+  heart(c) { c.beginPath(); c.moveTo(0, 170); c.bezierCurveTo(-280, -20, -170, -220, 0, -90); c.bezierCurveTo(170, -220, 280, -20, 0, 170); c.fill(); },
+  trophy(c) { c.lineWidth = 26; c.beginPath(); c.arc(-110, -90, 62, 0, 7); c.arc(110, -90, 62, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-125, -180); c.lineTo(125, -180); c.quadraticCurveTo(120, 50, 0, 60); c.quadraticCurveTo(-120, 50, -125, -180); c.fill(); c.fillRect(-22, 40, 44, 90); rr(c, -100, 120, 200, 60, 12); c.fill(); },
+  calendar(c) { rr(c, -180, -150, 360, 330, 30); c.fill(); c.lineWidth = 28; ln(c, -90, -195, -90, -120); ln(c, 90, -195, 90, -120); alt(c, () => { for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { rr(c, -145 + i * 78, -60 + r * 74, 52, 48, 8); c.fill(); } }); },
+  ticket(c) { c.save(); c.rotate(-.18); rr(c, -215, -110, 430, 220, 22); c.fill(); alt(c, () => { c.beginPath(); c.arc(-215, 0, 34, 0, 7); c.fill(); c.beginPath(); c.arc(215, 0, 34, 0, 7); c.fill(); for (let i = 0; i < 6; i++) c.fillRect(90, -92 + i * 34, 8, 18); c.save(); c.translate(-50, 5); c.scale(.36, .36); ICONS.star(c); c.restore(); }); c.restore(); },
+  camera(c) { rr(c, -205, -100, 410, 260, 34); c.fill(); rr(c, -75, -155, 150, 90, 18); c.fill(); alt(c, () => { c.beginPath(); c.arc(0, 30, 92, 0, 7); c.fill(); }); c.beginPath(); c.arc(0, 30, 54, 0, 7); c.fill(); },
+  megaphone(c) { c.beginPath(); c.moveTo(-170, -50); c.lineTo(110, -170); c.lineTo(110, 150); c.lineTo(-170, 50); c.fill(); rr(c, -120, 50, 80, 130, 16); c.fill(); c.lineWidth = 22; for (const a of [-.5, 0, .5]) ln(c, 150 * Math.cos(a) + 10, 150 * Math.sin(a) - 10, 220 * Math.cos(a) + 10, 220 * Math.sin(a) - 10); },
+  chat(c) { rr(c, -200, -160, 400, 250, 60); c.fill(); c.beginPath(); c.moveTo(-110, 70); c.lineTo(-130, 180); c.lineTo(0, 80); c.fill(); alt(c, () => { for (const x of [-95, 0, 95]) { c.beginPath(); c.arc(x, -35, 26, 0, 7); c.fill(); } }); }
+};
+let A2 = INK;
+function alt(c, f) { const a = c.fillStyle; c.fillStyle = A2; f(); c.fillStyle = a; }
+function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function ln(c, a, b, d, e) { c.lineCap = 'round'; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
+const F = (w, s) => `${w} ${s}px Kanit, Anuphan, sans-serif`;
+function backdrop(c, p, i, T) {
+  c.fillStyle = p.bg; c.fillRect(0, 0, W0, H0); c.fillStyle = p.d;
+  if (i % 4 === 0) { c.save(); c.translate(540, 560); c.rotate(T * .12); for (let k = 0; k < 12; k++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(-190, -1900); c.lineTo(190, -1900); c.fill(); } c.restore(); }
+  else if (i % 4 === 1) { for (let y = 0; y < 16; y++) for (let x = 0; x < 11; x++) { const r = 34 * (.35 + .65 * Math.abs(Math.sin(T * .9 + x * .45 + y * .3))) * (1 - y / 24); c.beginPath(); c.arc(x * 108 + (y % 2) * 54, y * 122, r, 0, 7); c.fill(); } }
+  else if (i % 4 === 2) { for (const [x, a, s] of [[120, .35, 1], [960, -.35, 1.3], [540, 0, .8]]) { c.save(); c.translate(x, -60); c.rotate(-a + Math.sin(T * s + x) * .16); c.beginPath(); c.moveTo(-30, 0); c.lineTo(30, 0); c.lineTo(420, 2500); c.lineTo(-420, 2500); c.fill(); c.restore(); } }
+  else { c.save(); c.translate((T * 60) % 240, 0); for (let k = -12; k < 8; k++) { c.beginPath(); c.moveTo(k * 240, H0); c.lineTo(k * 240 + 1100, 0); c.lineTo(k * 240 + 1220, 0); c.lineTo(k * 240 + 120, H0); c.fill(); } c.restore(); }
+}
+function fit(c, text, maxW, maxLines, from, to, w = 800, maxH = 1e4) { let s = from, l; for (; s >= to; s -= 6) { c.font = F(w, s); l = wrap(c, text, maxW); if (l.length <= maxLines && l.length * (s * 1.42 + 10) <= maxH && l.every(x => c.measureText(x).width <= maxW)) break; } return { s: Math.max(s, to), l: l.slice(0, maxLines + 1) }; }
+function slabs(c, text, y, t, p, maxLines = 3, from = 124) {
+  const { s, l } = fit(c, text, 860, maxLines, from, 60, 800, 1400 - y), h = Math.round(s * 1.42);
+  c.font = F(800, s); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  l.forEach((x, i) => { const k = eOut((t - .12 - i * .13) / .4); if (k <= 0) return; const w = c.measureText(x).width + 56, yy = y + i * (h + 10); c.save(); c.beginPath(); c.rect(70, yy - 6, (w + 6) * k, h + 12); c.clip(); c.fillStyle = p.slab; c.fillRect(70, yy, w, h); c.fillStyle = p.st; c.fillText(x, 98, yy + h * .73); c.restore(); });
+  return y + l.length * (h + 10);
+}
+function picture(c, p, sc, i, t, y, sz) {
+  const k = back(t / .55); if (k <= 0) return;
+  c.save(); c.translate(540, y + Math.sin(t * 1.6) * 8); c.scale(k, k);
+  { c.scale(sz * 1.25, sz * 1.25); c.rotate(Math.sin(t * 2.2) * .05); c.fillStyle = c.strokeStyle = p.ic; A2 = p.ic2; (ICONS[sc.icon] || ICONS.star)(c); }
+  c.restore();
+}
+/* footage: one picture or video per scene. LIVE holds the decoded media, scene.media the saveable facts about it */
+const LIVE = new WeakMap(), VSTEP = 1 / 15;
+const vTime = (v, t) => { const d = Math.max(.1, (v.duration || 1) - .15); return (Math.floor(t / VSTEP) * VSTEP) % d; };
+function footage(c, m, sc, i, t, h) {
+  const v = m.video, src = v || m.img, w = v ? v.videoWidth : m.img.width, hh = v ? v.videoHeight : m.img.height; if (!w) return;
+  if (v) {
+    const want = vTime(v, t);
+    if (S.mode === 'run') { if (S.live !== v) { if (S.live) S.live.pause(); S.live = v; v.currentTime = want; } if (v.paused) v.play().catch(() => { }); else if (Math.abs(v.currentTime - want) > .4) v.currentTime = want; }
+    else if (S.mode === 'still') { if (S.live) { S.live.pause(); S.live = null; } if (Math.abs(v.currentTime - want) > .06 && !v.seeking) { v.addEventListener('seeked', () => S.mode === 'still' && draw(), { once: true }); v.currentTime = want; } }
+  }
+  const z = v ? 1 : 1.03 + Math.min(.12, t * .014), r = Math.max(W0 / w, h / hh) * z, dw = w * r, dh = hh * r, dx = (W0 - dw) / 2 + (v ? 0 : Math.sin(i * 2.1) * Math.min(18, (dw - W0) / 2) * clamp(t / 6)), dy = -(dh - h) * (hh > w ? .22 : .4);
+  c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(W0, 0); c.lineTo(W0, h - 60); c.lineTo(0, h + 60); c.closePath(); c.fillStyle = INK; c.fill(); c.clip();
+  try { c.drawImage(src, dx, dy, dw, dh); } catch (e) { } c.restore();
+}
+async function prepFrame(T) { // exact video frame for the file export
+  const i = S.tl.findIndex(x => T < x.b), sc = S.plan.scenes[i], m = sc && LIVE.get(sc); if (!m || !m.video) return;
+  const v = m.video, want = vTime(v, T - S.tl[i].a); if (!v.paused) v.pause(); if (Math.abs(v.currentTime - want) < .02 && !v.seeking) return;
+  await new Promise(res => { const to = setTimeout(done, 1500); function done() { clearTimeout(to); v.removeEventListener('seeked', done); res(); } v.addEventListener('seeked', done); v.currentTime = want; });
+}
+function drawFrame(c, T) {
+  const P = S.plan; if (!P) return;
+  let i = S.tl.findIndex(x => T < x.b); if (i < 0) i = S.tl.length - 1;
+  const sc = P.scenes[i]; if (!sc) return; const p = PAL[i % 4], t = T - S.tl[i].a;
+  c.save(); c.beginPath(); c.rect(0, 0, W0, H0); c.clip();
+  backdrop(c, p, i, T);
+  const md = LIVE.get(sc), hm = md ? (sc.type === 'list' ? 640 : sc.type === 'number' && sc.value ? 860 : 960) : 0;
+  if (md) footage(c, md, sc, i, t, hm);
+  // channel strip
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = F(800, 46);
+  const ch = $('chan').value.trim() || 'ข่าวบันเทิง', cw = c.measureText(ch).width;
+  c.fillStyle = INK; c.fillRect(70, 130, cw + 56, 84); c.fillStyle = '#fff'; c.fillText(ch, 98, 188);
+  c.font = F(700, 38); const dt = P.demo ? 'ตัวอย่าง ข่าวสมมติ' : P.date || '', dw = c.measureText(dt).width; if (dt) { c.fillStyle = '#fff'; c.fillRect(70 + cw + 56, 130, dw + 44, 84); c.fillStyle = INK; c.fillText(dt, 70 + cw + 78, 186); }
+  // body
+  const big = sc.big || '', sub = sc.sub || '', items = (sc.items || []).filter(Boolean).slice(0, 4);
+  if (sc.type === 'number' && sc.value) {
+    if (!md) picture(c, p, sc, i, t, 430, .5);
+    const m = String(sc.value).match(/^([^\d]*)([\d,]+(?:\.\d+)?)(.*)$/); let v = String(sc.value);
+    if (m && t < 1) { const n = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, plain = !/,/.test(m[2]); const x = (n * eOut(t / .9)).toFixed(dec); v = m[1] + (plain ? x : Number(x).toLocaleString('en-US', { minimumFractionDigits: dec })) + m[3]; }
+    c.textAlign = 'center'; const { s } = fit(c, String(sc.value), 940, 1, md ? 210 : 300, 110); c.font = F(800, s); c.fillStyle = p.fg; c.globalAlpha = clamp(t / .25); c.fillText(v, 540, md ? 1080 : 850); c.globalAlpha = 1;
+    slabs(c, big, md ? 1140 : 930, t - .3, p, 2, md ? 78 : 92);
+  } else if (sc.type === 'list' && items.length) {
+    if (!md) picture(c, p, sc, i, t, 390, .42);
+    let y = slabs(c, big, md ? 590 : 560, t, p, 2, 92) + 34;
+    const gap = Math.max(.5, (S.tl[i].b - S.tl[i].a - 1) / (items.length + .5));
+    items.forEach((x, n) => { const k = eOut((t - .5 - n * Math.min(gap, 2.6)) / .4); if (k <= 0) return; c.save(); c.globalAlpha = k; c.translate((1 - k) * 120, 0); c.textAlign = 'left'; c.fillStyle = p.ic; c.beginPath(); c.arc(106, y + 50, 22, 0, 7); c.fill(); const f = fit(c, x, 800, 1, 74, 46, 700); c.font = F(700, f.s); c.fillStyle = p.fg; f.l.slice(0, 2).forEach((q, r) => c.fillText(q, 156, y + 74 + r * f.s * 1.35)); y += f.l.length > 1 ? 172 : md ? 124 : 138; c.restore(); });
+  } else {
+    if (!md) picture(c, p, sc, i, t, 560, 1);
+    const y = slabs(c, big, 910, t, p);
+    if (sub && y < 1330) { c.globalAlpha = clamp((t - .6) / .35); const f = fit(c, sub, 900, 1, 54, 38, 700); c.font = F(700, f.s); c.textAlign = 'left'; c.fillStyle = p.fg; f.l.slice(0, y < 1240 ? 2 : 1).forEach((q, r) => c.fillText(q, 74, y + 64 + r * f.s * 1.35)); c.globalAlpha = 1; }
+  }
+  // subtitle
+  const cp = S.caps.find(x => T >= x.a && T < x.b);
+  if (cp) { c.font = F(700, 60); let s = 60, l = wrap(c, cp.s, 880); if (l.length > 2) { s = 50; c.font = F(700, s); l = wrap(c, cp.s, 900); } const h = l.length * s * 1.42 + 34, w = Math.max(...l.map(x => c.measureText(x).width)) + 70, y = 1500 - h / 2; c.fillStyle = INK; rr(c, 540 - w / 2, y, w, h, 18); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; l.forEach((x, n) => c.fillText(x, 540, y + 17 + s * 1.03 + n * s * 1.42)); }
+  if (md) { const tx = md.credit; c.font = F(500, 28); c.textAlign = 'left'; const w = Math.min(880, c.measureText(tx).width + 28); c.fillStyle = 'rgba(28,15,31,.85)'; c.fillRect(70, 222, w, 46); c.fillStyle = '#fff'; c.fillText(tx, 84, 255, 852); }
+  // source line
+  const src = P.demo ? 'ที่มา: ตัวอย่างสมมติ' : (sc.source || (P.sources || []).map(x => x.name).slice(0, 2).join(', ')); if (src) { const tx = src.startsWith('ที่มา') ? src : 'ที่มา: ' + src; c.font = F(500, 32); c.textAlign = 'center'; const w = Math.min(900, c.measureText(tx).width + 40); c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(540 - w / 2, 1620, w, 56); c.fillStyle = INK; c.fillText(tx, 540, 1660, 860); }
+  // progress and wipe between scenes
+  c.fillStyle = 'rgba(28,15,31,.35)'; c.fillRect(0, 0, W0, 14); c.fillStyle = '#fff'; c.fillRect(0, 0, W0 * T / S.dur, 14);
+  if (i > 0 && t < .4) { const k = eOut(t / .4), q = PAL[(i + 1) % 4], x = k * 1900; c.fillStyle = q.bg; c.beginPath(); c.moveTo(x - 500, 0); c.lineTo(1700, 0); c.lineTo(1700, H0); c.lineTo(x - 800, H0); if (x < 1700) c.fill(); }
+  c.restore();
+}
+
+/* ---------- timeline and sound ---------- */
+const units = () => S.plan.scenes.flatMap((s, k) => captionBits(s.say).map(x => ({ s: x, k })));
+function build() {
+  const u = units(), n = u.map(x => x.s.replace(/\s/g, '').length), tot = n.reduce((a, b) => a + b, 0) || 1;
+  let st;
+  if (S.voice && S.align) { const a = S.align, L = a.length; let pos = 0; st = n.map(k => { const t = a[Math.min(L - 1, Math.round(pos * L / tot))] || 0; pos += k; return t; }); S.dur = S.voice.duration + .5; }
+  else if (S.voice) { const c = alignPauses(n, pauses(S.voice)); st = c; S.dur = S.voice.duration + .5; }
+  else { let t = .2; st = n.map(k => { const a = t; t += k / 12.3 + .12; return a; }); S.dur = t + .6; }
+  st = st.map((t, i) => i ? Math.max(0, t - .04) : 0);
+  for (let i = 1; i < st.length; i++) st[i] = Math.max(st[i], st[i - 1] + .05);
+  S.caps = u.map((x, i) => ({ a: st[i], b: i + 1 < u.length ? st[i + 1] : S.dur, s: x.s, k: x.k }));
+  S.tl = S.plan.scenes.map(() => ({ a: 0, b: 0 }));
+  let last = 0; S.plan.scenes.forEach((_, k) => { const f = S.caps.find(x => x.k === k); if (f) last = f.a; S.tl[k].a = last; });
+  S.tl.forEach((x, k) => x.b = k + 1 < S.tl.length ? S.tl[k + 1].a : S.dur);
+  S.buf = S.voice ? mix(S.voice, S.dur, $('music').checked) : null;
+  S.t = clamp(S.t, 0, S.dur - .01); $('bExport').disabled = !S.voice || S.busy; draw();
+}
+function alignPauses(w, pa) {
+  const tot = w.reduce((a, b) => a + b, 0), segs = []; let cur = pa.s0; for (const [a, b] of pa.list) { segs.push([cur, a]); cur = b; } segs.push([cur, pa.s1]);
+  const sp = segs.reduce((s, [a, b]) => s + b - a, 0), real = x => { let acc = 0; for (const [a, b] of segs) { if (acc + b - a >= x) return a + x - acc; acc += b - a; } return pa.s1; };
+  let acc = 0; return w.map(k => { let t = real(acc / tot * sp), bd = .7, best = null; acc += k; for (const [, b] of pa.list) if (Math.abs(b - t) < bd) { bd = Math.abs(b - t); best = b; } return best ?? t; });
+}
+function mix(v, dur, music) {
+  const sr = v.sampleRate, L = Math.round(dur * sr), out = new AudioBuffer({ length: L, numberOfChannels: 1, sampleRate: sr }), o = out.getChannelData(0);
+  for (let ch = 0; ch < v.numberOfChannels; ch++) { const d = v.getChannelData(ch), g = 1 / v.numberOfChannels; for (let i = 0; i < Math.min(L, d.length); i++) o[i] += d[i] * g; }
+  if (!music) return out;
+  const beat = 60 / 112, add = (t, len, f) => { const s = Math.round(t * sr), n = Math.min(L - s, Math.round(len * sr)); for (let i = 0; i < n; i++) o[s + i] += f(i / sr) * clamp((dur - t) / 1.2); }, TAU = 6.2832, bass = [55, 55, 65.4, 49], ch = [[220, 277.2, 329.6], [220, 277.2, 329.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];
+  for (let b = 0, t = 0; t < dur; b++, t = b * beat) {
+    const bar = Math.floor(b / 4) % 4;
+    add(t, .22, x => .06 * Math.sin(TAU * (48 * x + 5 * (1 - Math.exp(-x * 28)))) * Math.exp(-x * 14));
+    add(t + beat / 2, .05, x => .012 * (Math.random() * 2 - 1) * Math.exp(-x * 90));
+    add(t + beat / 2, beat * .45, x => .035 * Math.sin(TAU * bass[bar] * 2 * x) * Math.exp(-x * 6));
+    if (b % 2) for (const f of ch[bar]) add(t, .3, x => .01 * Math.sin(TAU * f * x) * Math.exp(-x * 9));
+  }
+  for (let i = 0; i < L; i++) o[i] = clamp(o[i], -1, 1);
+  return out;
+}
+const cv = $('cv'), pc = cv.getContext('2d');
+function draw() { if (!S.plan) return; pc.setTransform(cv.width / W0, 0, 0, cv.height / H0, 0, 0); drawFrame(pc, S.t); $('tm').textContent = fmt(S.t) + ' / ' + fmt(S.dur); $('seek').value = Math.round(S.t / S.dur * 1000); }
+function stop() { if (S.src) { try { S.src.stop(); } catch (e) { } S.src = null; } S.playing = false; S.mode = 'still'; if (S.live) { S.live.pause(); S.live = null; } $('bPlay').textContent = 'เล่น'; }
+function ctx() { if (!S.ac) S.ac = new (window.AudioContext || window.webkitAudioContext)(); S.ac.resume && S.ac.resume().catch(() => { }); return S.ac; }
+function play() {
+  if (S.t >= S.dur - .1) S.t = 0; const from = S.t; let clock;
+  if (S.buf) { const ac = ctx(), s = ac.createBufferSource(); s.buffer = S.buf; s.connect(ac.destination); s.start(0, from); S.src = s; const t0 = ac.currentTime; clock = () => ac.currentTime - t0; }
+  else { const t0 = performance.now(); clock = () => (performance.now() - t0) / 1000; }
+  S.playing = true; S.mode = 'run'; const id = S.pid = (S.pid || 0) + 1; $('bPlay').textContent = 'หยุด';
+  const loop = () => { if (!S.playing || id !== S.pid) return; S.t = from + clock(); if (S.t >= S.dur) { S.t = S.dur - .01; draw(); stop(); return; } draw(); requestAnimationFrame(loop); }; loop();
+}
+$('bPlay').onclick = () => S.playing ? stop() : play();
+$('seek').oninput = e => { stop(); S.t = e.target.value / 1000 * S.dur; S.t = Math.min(S.t, S.dur - .01); draw(); };
+
+/* ---------- from Doodle Clip Studio ---------- */
+const stretch = b => b;
+const FFV = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd', FFC = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+const tick = () => new Promise(r => setTimeout(r, 0));
+async function loadAudio(file) {
+  const ab = await file.arrayBuffer();
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab.slice(0), res, rej); if (p && p.then) p.then(res, rej); });
+  ac.close && ac.close();
+  return buf;
+}
+function pauses(buf) {
+  const sr = buf.sampleRate, ch = buf.getChannelData(0), hop = Math.round(sr * .01), n = Math.floor(ch.length / hop), e = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < hop; j++) { const v = ch[i * hop + j]; s += v * v; } e[i] = Math.sqrt(s / hop); }
+  const sorted = Array.from(e).sort((a, b) => a - b), p95 = sorted[Math.floor(n * .95)] || .1, th = Math.max(p95 * .06, 1e-4);
+  const sil = e.map(v => v < th ? 1 : 0), out = []; let i = 0;
+  while (i < n) { if (sil[i]) { let j = i; while (j < n && sil[j]) j++; if (j - i >= 18) out.push([i / 100, j / 100]); i = j; } else i++; }
+  let s0 = 0, s1 = n / 100; if (out.length && out[0][0] <= .05) s0 = out[0][1]; if (out.length && out[out.length - 1][1] >= n / 100 - .05) s1 = out[out.length - 1][0];
+  return { list: out.filter(([a, b]) => a > s0 + .1 && b < s1 - .1), s0, s1 };
+}
+async function hasSound(blob) {
+  try {
+    const ac = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 44100, 44100);
+    const ab = await blob.arrayBuffer();
+    const buf = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+    const d = buf.getChannelData(0); let sum = 0, n = 0; for (let i = 0; i < d.length; i += 97) { sum += d[i] * d[i]; n++; }
+    return buf.duration > 1 && Math.sqrt(sum / Math.max(1, n)) > 1e-3;
+  } catch (e) { return false; }
+}
+function wavBlob(buf) {
+  const nch = 1, sr = buf.sampleRate, n = buf.length, dv = new DataView(new ArrayBuffer(44 + n * nch * 2));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + n * nch * 2, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, nch, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * nch * 2, true); dv.setUint16(32, nch * 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * nch * 2, true);
+  const chs = []; for (let c = 0; c < buf.numberOfChannels; c++) chs.push(buf.getChannelData(c));
+  let o = 44; for (let i = 0; i < n; i++) { let v = 0; for (const c of chs) v += c[i]; v = Math.max(-1, Math.min(1, v / chs.length)); dv.setInt16(o, v < 0 ? v * 32768 : v * 32767, true); o += 2; }
+  return new Blob([dv.buffer], { type: 'audio/wav' });
+}
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('โหลดสคริปต์ไม่ได้')); document.head.appendChild(s); }); }
+async function blobURL(url, type, label) {
+  const r = await fetch(url); if (!r.ok) throw new Error('โหลด ' + url + ' ไม่ได้');
+  const total = +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader ? r.body.getReader() : null;
+  if (!rd) return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type }));
+  const parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (label) $('eStat').textContent = `${label} ${(got / 1048576).toFixed(1)}${total ? ' / ' + (total / 1048576).toFixed(1) : ''} MB (ครั้งแรกครั้งเดียว)`; }
+  return URL.createObjectURL(new Blob(parts, { type }));
+}
+async function muxWithFFmpeg(vblob, ablob) {
+  if (!S.ff) {
+    if (!window.FFmpegWASM) await loadScript(FFV + '/ffmpeg.js');
+    const ff = new FFmpegWASM.FFmpeg();
+    await ff.load({ classWorkerURL: await blobURL(FFV + '/814.ffmpeg.js', 'text/javascript'), coreURL: await blobURL(FFC.replace('/umd', '/esm') + '/ffmpeg-core.js', 'text/javascript'), wasmURL: await blobURL(FFC.replace('/umd', '/esm') + '/ffmpeg-core.wasm', 'application/wasm', 'กำลังโหลดตัวใส่เสียง') });
+    S.ff = ff;
+  }
+  const ff = S.ff;
+  await ff.writeFile('v.mp4', new Uint8Array(await vblob.arrayBuffer()));
+  await ff.writeFile('a.wav', new Uint8Array(await ablob.arrayBuffer()));
+  $('eStat').textContent = 'กำลังใส่เสียงลงวิดีโอ (AAC)…';
+  const code = await ff.exec(['-i', 'v.mp4', '-i', 'a.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', 'out.mp4']);
+  if (code) throw new Error('ffmpeg ' + code);
+  const data = await ff.readFile('out.mp4');
+  try { await ff.deleteFile('v.mp4'); await ff.deleteFile('a.wav'); await ff.deleteFile('out.mp4'); } catch (e) { }
+  return new Blob([data.buffer], { type: 'video/mp4' });
+}
+async function exportWebCodecs(rate, R) {
+  const Wd = R === 1080 ? 1080 : 720, Hd = R === 1080 ? 1920 : 1280;
+  const aBuf = stretch(S.buf, rate), sr = aBuf.sampleRate, nch = Math.min(2, aBuf.numberOfChannels);
+  const vCfgs = ['avc1.640033', 'avc1.640028', 'avc1.4d0033', 'avc1.42e033'].map(codec => ({ codec, width: Wd, height: Hd, bitrate: R === 1080 ? 6e6 : 3.5e6, framerate: FPS }));
+  let vCfg = null; for (const c of vCfgs) { try { if ((await VideoEncoder.isConfigSupported(c)).supported) { vCfg = c; break; } } catch (e) { } }
+  const aBuf2 = aBuf, aCfg = { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: nch, bitrate: 160000 };
+  let aac = false; try { aac = !!window.AudioEncoder && (await AudioEncoder.isConfigSupported(aCfg)).supported; } catch (e) { }
+  if (!vCfg) throw new Error('nocodec');
+  const asr = aCfg.sampleRate;
+  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: Wd, height: Hd }, ...(aac ? { audio: { codec: 'aac', sampleRate: asr, numberOfChannels: nch } } : {}), fastStart: 'in-memory' });
+  let err = null;
+  const ve = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => err = e }); ve.configure(vCfg);
+  const FI = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350], fi = Math.max(0, FI.indexOf(asr));
+  const asc = new Uint8Array([(2 << 3) | (fi >> 1), ((fi & 1) << 7) | (nch << 3)]);
+  const onAudio = (ch, meta) => {
+    const d = new Uint8Array(ch.byteLength); ch.copyTo(d);
+    let raw = d; if (d.length > 7 && d[0] === 0xFF && (d[1] & 0xF0) === 0xF0) raw = d.subarray((d[1] & 1) ? 7 : 9);
+    const desc = meta && meta.decoderConfig && meta.decoderConfig.description && meta.decoderConfig.description.byteLength ? meta.decoderConfig.description : asc;
+    muxer.addAudioChunk(new EncodedAudioChunk({ type: 'key', timestamp: ch.timestamp, duration: ch.duration || undefined, data: raw }), { decoderConfig: { codec: 'mp4a.40.2', sampleRate: asr, numberOfChannels: nch, description: desc } });
+  };
+  const ae = aac ? new AudioEncoder({ output: onAudio, error: e => err = e }) : null; if (ae) ae.configure(aCfg);
+  // audio
+  const CH = 1024; if (ae) for (let i = 0; i < aBuf2.length; i += CH) { const n = Math.min(CH, aBuf2.length - i), data = new Float32Array(n * nch); for (let c = 0; c < nch; c++) data.set(aBuf2.getChannelData(c).subarray(i, i + n), c * n); ae.encode(new AudioData({ format: 'f32-planar', sampleRate: asr, numberOfFrames: n, numberOfChannels: nch, timestamp: Math.round(i / asr * 1e6), data })); if (i % (CH * 200) === 0) await tick(); }
+  // video
+  const oc = document.createElement('canvas'); oc.width = Wd; oc.height = Hd; const c = oc.getContext('2d');
+  const outDur = S.dur / rate, nf = Math.ceil(outDur * FPS);
+  for (let f = 0; f < nf; f++) {
+    if (err) throw err;
+    c.setTransform(Wd / W0, 0, 0, Hd / H0, 0, 0); const T = Math.min(S.dur - .001, f / FPS * rate); await prepFrame(T); drawFrame(c, Math.min(S.dur - .001, f / FPS * rate));
+    const vf = new VideoFrame(oc, { timestamp: Math.round(f / FPS * 1e6), duration: Math.round(1e6 / FPS) }); ve.encode(vf, { keyFrame: f % 60 === 0 }); vf.close();
+    if (ve.encodeQueueSize > 8) await new Promise(r => { const w = () => ve.encodeQueueSize > 4 ? setTimeout(w, 5) : r(); w(); });
+    if (f % 10 === 0) { $('prog').style.width = (f / nf * 100).toFixed(1) + '%'; $('eStat').textContent = `กำลังสร้างวิดีโอ ${Math.round(f / nf * 100)}% (เฟรม ${f}/${nf})`; await tick(); }
+  }
+  await ve.flush(); if (ae) await ae.flush(); if (err) throw err; muxer.finalize();
+  const vblob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  if (aac) {
+    $('eStat').textContent = 'กำลังตรวจเสียงในไฟล์…';
+    if (await hasSound(vblob)) { S.audioPath = 'AAC (ตรวจแล้วมีเสียง)'; return vblob; }
+    $('eStat').textContent = 'ไฟล์ยังไม่มีเสียง กำลังใส่เสียงใหม่…';
+  }
+  // this browser cannot encode AAC itself: add the sound with ffmpeg (AAC, plays everywhere incl. iPhone Photos)
+  $('eStat').textContent = 'กำลังใส่เสียงลงวิดีโอ…';
+  const out = await Promise.race([muxWithFFmpeg(vblob, wavBlob(aBuf)), new Promise((_, rj) => setTimeout(() => rj(new Error('ใส่เสียงนานเกินไป')), 240000))]);
+  S.audioPath = 'AAC (ffmpeg)'; return out;
+}
+async function exportRealtime(rate, R) {
+  const Wd = R === 1080 ? 1080 : 720, Hd = R === 1080 ? 1920 : 1280;
+  const oc = document.createElement('canvas'); oc.width = Wd; oc.height = Hd; const c = oc.getContext('2d');
+  const ac = S.unlock || new (window.AudioContext || window.webkitAudioContext)(); S.unlock = null; try { await ac.resume(); } catch (e) { }
+  const dest = ac.createMediaStreamDestination(); const src = ac.createBufferSource(); src.buffer = stretch(S.buf, rate); src.connect(dest); S.audioPath = 'บันทึกแบบเวลาจริง';
+  const stream = new MediaStream([...oc.captureStream(FPS).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mime = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  if (!mime) throw new Error('เบราว์เซอร์นี้บันทึกวิดีโอไม่ได้');
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: R === 1080 ? 6e6 : 3.5e6 }); const parts = []; rec.ondataavailable = e => e.data.size && parts.push(e.data);
+  const done = new Promise(r => rec.onstop = r);
+  const outDur = S.dur / rate; rec.start(500); const t0 = ac.currentTime + .05; src.start(t0);
+  await new Promise(res => { const loop = () => { const t = ac.currentTime - t0; if (t >= outDur) { res(); return; } c.setTransform(Wd / W0, 0, 0, Hd / H0, 0, 0); drawFrame(c, clamp(t * rate, 0, S.dur - .001)); $('prog').style.width = (t / outDur * 100).toFixed(1) + '%'; $('eStat').textContent = `กำลังบันทึกแบบเวลาจริง ${fmt(t)} / ${fmt(outDur)} (อย่าปิดหน้านี้)`; requestAnimationFrame(loop); }; loop(); });
+  rec.stop(); await done; ac.close();
+  if (mime.startsWith('video/webm')) S.filename = S.filename.replace(/\.mp4$/, '.webm');
+  return new Blob(parts, { type: mime.split(';')[0] });
+}
+function parseJSON(t) { t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(a >= 0 ? t.slice(a, b + 1) : t); }
+async function pickModel(key) {
+  const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + key } });
+  if (!r.ok) return null;
+  const all = (await r.json()).data.map(m => m.id);
+  // only general-purpose flagship text models: gpt-N, gpt-N.M, optionally -mini or -chat-latest
+  const ok = all.filter(id => /^gpt-\d+(\.\d+)?(-mini|-chat-latest)?$/.test(id));
+  const ver = id => { const m = id.match(/^gpt-(\d+)(?:\.(\d+))?/); return +m[1] * 100 + (+m[2] || 0); };
+  const score = id => ver(id) * 10 + (/-mini$/.test(id) ? 0 : /-chat-latest$/.test(id) ? 5 : 9);
+  ok.sort((x, y) => score(y) - score(x));
+  return ok[0] || (all.includes('gpt-4.1') ? 'gpt-4.1' : null);
+}
+async function pickClaude(key) {
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } });
+    if (!r.ok) return null;
+    const ids = (await r.json()).data.map(m => m.id);
+    return ids.find(id => /sonnet/.test(id)) || ids.find(id => /opus/.test(id)) || ids[0] || null;
+  } catch (e) { return null; }
+}
+
+/* ---------- API page ---------- */
+const KEYS = ['kOai', 'kAnt', 'kEl', 'kPx'], LOOK = { kOai: [/^sk-(?!ant)/, 'key ของ OpenAI ขึ้นต้นด้วย sk-'], kAnt: [/^sk-ant-/, 'key ของ Anthropic ขึ้นต้นด้วย sk-ant-'], kEl: [/^sk_/, 'key ของ ElevenLabs ขึ้นต้นด้วย sk_ ตัวที่ใส่อาจเป็น Key ID'], kPx: [/^\S{20,}$/, 'key ของ Pexels สั้นเกินไป ลองคัดลอกใหม่'] };
+const TESTED = {};
+function openKeys(id) { location.hash = 'api'; view(); const c = $('c-' + id); if (c) { c.scrollIntoView({ block: 'start' }); $(id).focus({ preventScroll: true }); } }
+function view() { const on = location.hash === '#api'; if (on === !$('api').hidden) return; if (on) stop(); $('api').hidden = !on; $('work').hidden = on; $('goApi').hidden = on; scrollTo(0, 0); if (on) $('h-api').focus({ preventScroll: true }); else draw(); }
+addEventListener('hashchange', view);
+function keyState() {
+  if (IN_CLAUDE) { $('need').textContent = 'หน้านี้เปิดบน claude.ai ซึ่งเรียก API ภายนอกไม่ได้ จึงปิดช่องใส่ key ไว้ ใช้ Claude หาข่าวและเขียนบทได้เลยโดยไม่ต้องมี key ช่องเหล่านี้จะใช้ได้เมื่อเปิดแอปจากเว็บของคุณเอง'; KEYS.forEach(k => { $('s-' + k).textContent = 'ใช้บนเว็บของคุณ'; }); return; }
+  KEYS.forEach(k => { const v = $(k).value.trim(), t = TESTED[k], e = $('s-' + k), st = !v ? '' : t && t.v === v ? (t.ok ? 'ok' : 'bad2') : 'set'; e.className = 'ck ' + st; e.textContent = !v ? 'ยังไม่ได้ใส่' : st === 'ok' ? 'ใช้ได้' : st === 'bad2' ? 'ใช้ไม่ได้' : 'ใส่แล้ว ยังไม่ทดสอบ'; });
+  const ai = $('eng').value === 'claude' ? 'kAnt' : 'kOai', nm = { kOai: 'OpenAI', kAnt: 'Anthropic', kEl: 'ElevenLabs' }, miss = [ai, 'kEl'].filter(k => !$(k).value.trim() || (TESTED[k] && TESTED[k].v === $(k).value.trim() && !TESTED[k].ok)).map(k => nm[k]);
+  $('need').textContent = miss.length ? 'ยังต้องใส่ key ที่ใช้ได้ของ ' + miss.join(' และ ') + ' ก่อนทำคลิปอัตโนมัติ' : 'key ที่จำเป็นครบแล้ว' + ($('kPx').value.trim() ? '' : ' ใส่ Pexels เพิ่มถ้าอยากได้คลิปประกอบ');
+  $('goApi').textContent = miss.length ? 'ตั้งค่า API (ยังไม่ครบ)' : 'ตั้งค่า API';
+}
+const PING = {
+  async kOai(k) { const j = await jget('https://api.openai.com/v1/models', { Authorization: 'Bearer ' + k }); fill('l-gpt', (j.data || []).map(m => m.id).filter(x => /^gpt-\d/.test(x) && !/image|audio|realtime|transcribe|tts|search/.test(x)).sort().reverse()); return 'เชื่อมต่อได้ เลือกรุ่นได้จากช่องด้านล่าง'; },
+  async kAnt(k) { const j = await jget('https://api.anthropic.com/v1/models?limit=100', { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }); fill('l-ant', (j.data || []).map(m => m.id)); return 'เชื่อมต่อได้ เลือกรุ่นได้จากช่องด้านล่าง'; },
+  async kEl(k) {
+    const j = await jget('https://api.elevenlabs.io/v1/voices', { 'xi-api-key': k }), l = j.voices || [], cur = $('vEl').value.trim();
+    $('voices').replaceChildren(el('option', { value: '', textContent: `เลือกจาก ${l.length} เสียง` }), ...l.map(v => el('option', { value: v.voice_id, textContent: v.name, selected: v.voice_id === cur })));
+    let q = ''; try { const u = await jget('https://api.elevenlabs.io/v1/user/subscription', { 'xi-api-key': k }); if (u.character_limit) q = ` เหลือ ${Math.max(0, u.character_limit - u.character_count).toLocaleString('en-US')} เครดิต`; } catch (e) { }
+    return 'เชื่อมต่อได้' + q;
+  },
+  async kPx(k) { await jget('https://api.pexels.com/v1/search?query=stage&per_page=1', { Authorization: k }); return 'เชื่อมต่อได้'; }
+};
+function fill(id, a) { $(id).replaceChildren(...a.map(value => el('option', { value }))); }
+async function testKey(k) {
+  const v = $(k).value.trim(), out = t => $('r-' + k).textContent = t; $(k).value = v; store.set('dcs_' + k, v); delete TESTED[k];
+  if (!v) { out('วาง key ก่อน'); keyState(); return; } if (!LOOK[k][0].test(v)) { TESTED[k] = { v, ok: false }; out(LOOK[k][1]); keyState(); return; }
+  out('กำลังทดสอบ…'); const b = document.querySelector(`[data-test=${k}]`); b.disabled = true;
+  try { const m = await PING[k](v); TESTED[k] = { v, ok: true }; out(m); }
+  catch (e) { if (e.status === 401 || e.status === 403) { if (k === 'kEl') out('ElevenLabs ไม่รับ key นี้ หรือ key ไม่มีสิทธิ์อ่านรายชื่อเสียง เปิดสิทธิ์ Voices และ Text to Speech ให้ key แล้วลองใหม่'); else out('key ไม่ถูกต้องหรือถูกยกเลิกแล้ว'); TESTED[k] = { v, ok: false }; } else out(e.status === 429 ? 'บันทึกแล้ว แต่ใช้ถี่หรือเกินโควตา ลองทดสอบใหม่ภายหลัง' : 'บันทึกแล้ว แต่เชื่อมต่อไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่'); }
+  b.disabled = false; keyState();
+}
+document.querySelectorAll('[data-test]').forEach(b => b.onclick = () => testKey(b.dataset.test));
+document.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const i = $(b.dataset.show), h = i.type === 'password'; i.type = h ? 'text' : 'password'; b.textContent = h ? 'ซ่อน' : 'แสดง'; });
+document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const k = b.dataset.del; $(k).value = ''; try { localStorage.removeItem('dcs_' + k); } catch (e) { } delete TESTED[k]; $('r-' + k).textContent = 'ลบออกจากเครื่องนี้แล้ว'; keyState(); });
+$('voices').onchange = () => { if ($('voices').value) { $('vEl').value = $('voices').value; store.set('dcs_vEl', $('vEl').value); } };
+
+/* ---------- AI ---------- */
+const norm = u => { try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + decodeURIComponent(x.pathname).replace(/\/$/, ''); } catch (e) { return ''; } };
+const seen = u => { const n = norm(u); if (n) S.links.add(n); };
+async function apiErr(r, who) { let m = ''; try { const j = await r.json(); m = (j.error && j.error.message) || ''; } catch (e) { } const e = new Error(`${who} ${r.status}${r.status === 401 ? ' key ไม่ถูกต้อง' : r.status === 429 ? ' เกินโควตาหรือเครดิตหมด' : ''} ${m}`); e.status = r.status; e.msg = m; return e; }
+async function askGPT(prompt, web) {
+  const key = $('kOai').value.trim(); if (!key) { openKeys('kOai'); throw new Error('ยังไม่ได้ใส่ OpenAI key'); }
+  const go = async (model, inc) => { const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, input: prompt, ...(web ? { tools: [{ type: 'web_search', user_location: { type: 'approximate', country: 'TH', timezone: 'Asia/Bangkok' } }], ...(inc ? { include: ['web_search_call.action.sources'] } : {}) } : {}) }) }); if (!r.ok) throw await apiErr(r, 'GPT'); return r.json(); };
+  let model = $('mGpt').value.trim() || await pickModel(key) || 'gpt-5.5', j;
+  try { j = await go(model, true); }
+  catch (e) { if (e.status === 400 && /include/i.test(e.msg)) j = await go(model, false); else if ((e.status === 404 || e.status === 400) && /model/i.test(e.msg)) { model = await pickModel(key) || model; j = await go(model, true); } else throw e; }
+  let t = ''; for (const o of j.output || []) { if (o.type === 'web_search_call') for (const s of (o.action && o.action.sources) || []) seen(s.url); if (o.type === 'message') for (const c of o.content || []) { t += c.text || ''; for (const a of c.annotations || []) seen(a.url); } }
+  return t;
+}
+async function askClaude(prompt, web) {
+  const key = $('kAnt').value.trim(); if (!key) { openKeys('kAnt'); throw new Error('ยังไม่ได้ใส่ Anthropic key'); }
+  const model = $('mAnt').value.trim() || await pickClaude(key) || 'claude-sonnet-5-6', messages = [{ role: 'user', content: prompt }]; let t = '';
+  for (let n = 0; n < 4; n++) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model, max_tokens: 16000, messages, ...(web ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 8 }] } : {}) }) });
+    if (!r.ok) throw await apiErr(r, 'Claude'); const j = await r.json();
+    for (const b of j.content || []) { if (b.type === 'text') t += b.text; if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach(x => seen(x.url)); }
+    if (j.stop_reason !== 'pause_turn') break; messages.push({ role: 'assistant', content: j.content });
+  }
+  return t;
+}
+async function askHere(prompt, web) {
+  const s = await claude.use('sample'); if (!s) throw new Error('หน้านี้ใช้ Claude ไม่ได้ในตอนนี้');
+  if (web) { const l = await s.limits(); if (!l.webSearch) throw new Error('หน้านี้ค้นเว็บไม่ได้ในตอนนี้'); }
+  const r = await s(prompt, { modelTier: 'default', cache: false, ...(web ? { webSearch: true } : {}) }); (r.sources || []).forEach(x => seen(x.url)); if (r.truncated) throw new Error('คำตอบถูกตัดกลางทาง ลองใหม่อีกครั้ง'); return r.text;
+}
+async function ask(prompt, web) {
+  const t = await (IN_CLAUDE ? askHere : $('eng').value === 'claude' ? askClaude : askGPT)(prompt + '\n\nตอบเป็น JSON object เดียวเท่านั้น ห้ามมีข้อความอื่น ห้ามใส่ markdown ห้ามใส่เครื่องหมายอ้างอิงในข้อความ', web);
+  try { return parseJSON(t); } catch (e) { throw new Error('AI ตอบกลับมาไม่ครบ ลองกดอีกครั้ง'); }
+}
+const done = () => { try { const a = JSON.parse(store.get('ens_done')); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const today = () => new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+const RULES = `กติกาเรื่องความถูกต้อง (สำคัญที่สุด เพราะเป็นข่าวของคนจริง)
+- ใช้เฉพาะข้อเท็จจริงที่มีในข่าวต้นทาง ห้ามเดา ห้ามแต่งคำพูดหรือตัวเลข
+- เรื่องที่ยังไม่ยืนยันให้ตัดออก ห้ามเล่าข่าวลือเรื่องความสัมพันธ์ สุขภาพ การตั้งครรภ์ หรือคดี ที่เจ้าตัวหรือหน่วยงานทางการยังไม่ยืนยัน
+- ห้ามใช้ข้อมูลส่วนตัวของเยาวชน ห้ามล้อเลียนรูปร่างหน้าตา
+- เขียนใหม่ด้วยถ้อยคำของตัวเอง ห้ามลอกประโยคจากข่าว`;
+const busy = (b, on) => { $(b).disabled = on; };
+async function run(btn, stat, msg, fn) {
+  busy(btn, true); let good = false; const t0 = Date.now(), tm = setInterval(() => { $(stat).textContent = `${msg} ${Math.round((Date.now() - t0) / 1000)} วิ`; }, 1000); $(stat).textContent = msg;
+  try { const m = await fn(); clearInterval(tm); $(stat).textContent = m || ''; good = true; } catch (e) { clearInterval(tm); $(stat).textContent = 'ไม่สำเร็จ: ' + (e.message || e); }
+  busy(btn, false); return good;
+}
+$('bFind').onclick = () => run('bFind', 'fStat', 'กำลังค้นข่าวจากเว็บ…', async () => {
+  S.links.clear();
+  const j = await ask(`วันนี้คือ ${today()} ค้นเว็บหาข่าวบันเทิงไทยใน${$('range').value} หมวด: ${$('cat').value}${$('q').value.trim() ? ' เกี่ยวกับ: ' + $('q').value.trim() : ''}
+ค้นหลายคำค้น เลือกจากสำนักข่าวไทยที่น่าเชื่อถือหรือประกาศทางการ เลือก 6-8 ข่าวที่คนสนใจและไม่ซ้ำเรื่องกัน ตรวจวันที่เผยแพร่ให้อยู่ในช่วงเวลา ถ้ามีไม่ถึงก็ส่งเท่าที่มี เรียงจากข่าวที่เด่นและมีแหล่งข่าวยืนยันมากที่สุดก่อน${done().length ? '\nเคยทำคลิปแล้ว ห้ามเลือกซ้ำ: ' + JSON.stringify(done()) : ''}
+${RULES}
+รูปแบบ: {"news":[{"headline":"พาดหัวสั้น","summary":"สรุป 2 ประโยค","facts":["ข้อเท็จจริงสำคัญ 3-6 ข้อ พร้อมชื่อ วันที่ ตัวเลข"],"published":"วันที่เผยแพร่ภาษาไทย","category":"หมวดสั้น ๆ","sources":[{"name":"ชื่อสำนักข่าว","url":"ลิงก์ตรงของข่าวจากผลค้นหา"}]}]}`, true);
+  S.news = (Array.isArray(j.news) ? j.news : []).filter(n => n && n.headline); renderNews(); if (!S.news.length) return 'ไม่พบข่าวในช่วงนี้ ลองขยายช่วงเวลา';
+  return `พบ ${S.news.length} ข่าว ติ๊กเลือกข่าวที่จะทำคลิป`;
+});
+function links(list) { const d = el('div', { className: 'src' }); (list || []).forEach(s => { if (!s) return; if (!/^https?:\/\//.test(s.url || '')) { d.append(el('span', { textContent: s.name || '' })); return; } const a = el('a', { href: s.url, target: '_blank', rel: 'noopener', textContent: s.name || s.url }); d.append(a); if (S.links.size && !S.links.has(norm(s.url))) d.append(el('span', { className: 'mut', textContent: '(ลิงก์นี้ไม่อยู่ในผลค้น เปิดเช็กก่อน)' })); }); return d; }
+function renderNews() {
+  const u = $('news'); u.replaceChildren(...S.news.map((n, i) => { const id = 'n' + i; return el('li', {}, el('input', { type: 'checkbox', id, checked: i === 0 }), el('div', {}, el('label', { htmlFor: id }, el('h3', { textContent: n.headline }), el('p', { textContent: n.summary || '' }), el('p', { className: 'mut' }, el('span', { className: 'tag', textContent: n.category || 'บันเทิง' }), n.published || '')), links(n.sources))); }));
+  u.hidden = $('writeBox').hidden = !S.news.length;
+}
+const planShape = `{"title":"ชื่อคลิป","caption":"แคปชั่นโพสต์ 2-3 บรรทัด","hashtags":["#..."],"scenes":[{"type":"headline|number|list|ask","say":"บทพากย์ของฉากนี้","big":"ข้อความใหญ่บนจอ ไม่เกิน 32 ตัวอักษร","sub":"ข้อความรอง ไม่เกิน 45 ตัวอักษร","value":"ตัวเลขพร้อมหน่วย เฉพาะ type number","items":["ข้อสั้น ๆ ไม่เกิน 26 ตัวอักษร 2-4 ข้อ เฉพาะ type list"],"icon":"${Object.keys(ICONS).join('|')}","source":"ชื่อสำนักข่าวของฉากนี้"}]}`;
+$('bWrite').onclick = () => {
+  const pick = S.news.filter((_, i) => $('n' + i) && $('n' + i).checked); if (!pick.length) { $('wStat').textContent = 'ติ๊กเลือกข่าวอย่างน้อย 1 ข่าว'; return; }
+  return run('bWrite', 'wStat', 'กำลังอ่านข่าวและเขียนบท…', async () => {
+    const sec = +$('len').value, ch = Math.round(sec * 12.3);
+    const j = await ask(`วันนี้คือ ${today()} เขียนบทคลิปข่าวบันเทิงแนวตั้งภาษาไทยจากข่าวเหล่านี้ ค้นเว็บเพื่อยืนยันรายละเอียดก่อนเขียน
+ข่าว: ${JSON.stringify(pick)}
+ความยาวรวมของ say ทุกฉาก ${Math.round(ch * .88)}-${ch} ตัวอักษร (ประมาณ ${sec} วินาที) แบ่งเป็น ${Math.max(4, Math.round(sec / 8))} ฉากโดยประมาณ น้ำเสียง: ${$('tone').value}
+ฉากแรกเป็นฮุกจากข้อเท็จจริงจริงของข่าว ห้ามพาดหัวเกินจริง ฉากสุดท้ายเป็นคำถามชวนคอมเมนต์ (type ask) ในบทพากย์ต้องเอ่ยชื่อสำนักข่าวที่เป็นที่มาอย่างน้อย 1 ครั้ง
+เว้นวรรคใน say ทุกช่วง 20-30 ตัวอักษรให้อ่านและตัดซับง่าย ไม่มีอีโมจิ สลับ type และ icon ให้หลากหลาย ใช้ number เมื่อมีตัวเลขจริงในข่าวเท่านั้น
+${RULES}
+รูปแบบ: ${planShape}`, true);
+    if (!Array.isArray(j.scenes) || !j.scenes.length) throw new Error('บทที่ได้ไม่มีฉาก ลองอีกครั้ง');
+    const src = []; pick.forEach(n => (n.sources || []).forEach(s => { if (s && !src.some(x => x.url === s.url)) src.push(s); }));
+    setPlan({ ...j, scenes: j.scenes.map(clean).filter(s => s.say), sources: src, facts: pick, date: new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) });
+    $('h-sc').scrollIntoView({ behavior: 'smooth' });
+    $('wStat').textContent = 'เขียนบทแล้ว กำลังตรวจข้อเท็จจริง…'; try { await check(); } catch (e) { $('cStat').textContent = 'ตรวจข้อเท็จจริงไม่สำเร็จ: ' + e.message + ' กดตรวจอีกรอบก่อนอนุมัติ'; } $('wStat').textContent = 'กำลังหารูปและคลิป…'; await $('bMedia').onclick(); return 'บทและภาพพร้อมให้ตรวจแล้ว';
+  });
+};
+const clean = s => ({ type: ['headline', 'number', 'list', 'ask'].includes(s.type) ? s.type : 'headline', say: String(s.say || '').trim(), big: String(s.big || '').trim(), sub: String(s.sub || '').trim(), value: String(s.value || '').trim(), items: (Array.isArray(s.items) ? s.items : []).map(String), icon: ICONS[s.icon] ? s.icon : 'star', source: String(s.source || '').trim() });
+function applyFix(s) { const f = s.issue.x || {}; s.say = s.issue.fix; for (const k of ['big', 'sub', 'value']) if (typeof f[k] === 'string') s[k] = f[k]; if (Array.isArray(f.items)) s.items = f.items.map(String); if (s.type === 'number' && !s.value) s.type = 'headline'; delete s.issue; }
+async function check() {
+  if (S.plan.demo) { $('cStat').textContent = 'นี่คือบทตัวอย่าง หาข่าวจริงก่อนแล้วค่อยตรวจ'; return; }
+  const p = S.plan; p.checked = false; p.scenes.forEach(s => delete s.issue);
+  const j = await ask(`วันนี้คือ ${today()} คุณเป็นบรรณาธิการตรวจข่าว ค้นเว็บตรวจบทนี้ทีละฉาก ทั้งบทพากย์และข้อความบนจอ หาชื่อสะกดผิด วันที่ ตัวเลข คำพูด หรือข้อกล่าวอ้างที่ไม่มีแหล่งข่าวรองรับ รวมถึงถ้อยคำที่เสี่ยงหมิ่นประมาท
+ข้อมูลข่าว: ${JSON.stringify(p.facts)}
+บท: ${JSON.stringify(p.scenes.map((s, i) => ({ scene: i + 1, say: s.say, big: s.big, sub: s.sub, value: s.value, items: s.items })))}
+รายงานเฉพาะจุดที่ผิดหรือยืนยันไม่ได้จริง ๆ fix คือบทพากย์ใหม่ทั้งฉากที่แก้แล้ว ถ้าข้อความบนจอผิดด้วยให้ใส่ big, sub, value หรือ items ที่แก้แล้ว ถ้าตัดออกให้เป็นค่าว่าง
+แคปชั่นโพสต์: ${JSON.stringify($('cap').value)} ถ้าแคปชั่นมีข้อเท็จจริงผิดหรือยืนยันไม่ได้ ให้ใส่ caption_fix เป็นแคปชั่นใหม่ทั้งหมด ถ้าไม่ผิดให้เป็น ""
+รูปแบบ: {"issues":[{"scene":1,"problem":"อธิบายสั้น ๆ","fix":"บทพากย์ใหม่ของฉาก"}],"caption_fix":""}`, true);
+  if (p !== S.plan) return;
+  const is = (Array.isArray(j.issues) ? j.issues : []).filter(x => p.scenes[x.scene - 1]); is.forEach(x => p.scenes[x.scene - 1].issue = { problem: String(x.problem || ''), fix: String(x.fix || ''), x });
+  if (j.caption_fix && typeof j.caption_fix === 'string') { $('cap').value = j.caption_fix; credits(); }
+  p.checked = true;
+  renderScenes(); $('cStat').textContent = is.length ? `AI พบ ${is.length} จุดที่ควรแก้ ดูแถบสีชมพูในฉากนั้น` : 'AI ไม่พบจุดผิด อ่านเทียบกับลิงก์ข่าวอีกครั้งก่อนอนุมัติ';
+}
+$('bCheck').onclick = () => run('bCheck', 'cStat', 'กำลังตรวจข้อเท็จจริง…', async () => { await check(); return $('cStat').textContent; });
+
+/* ---------- script editor ---------- */
+function setPlan(p) {
+  stop(); if (S.plan) S.plan.scenes.forEach(drop); S.plan = p; S.voice = S.align = null; S.t = 0; S.blob = null; $('bSave').disabled = true; $('outVid').style.display = 'none'; $('prog').style.width = '0';
+  $('demoNote').hidden = !!p.demo ? false : true; $('capBox').hidden = !!p.demo;
+  $('cap').value = p.demo ? '' : [p.caption || p.title || '', '', 'ที่มา: ' + (p.sources || []).map(s => s.name).filter(Boolean).join(', '), 'คลิปนี้ใช้ AI ช่วยทำเสียงและภาพ', '', (p.hashtags || []).join(' ')].join('\n');
+  renderScenes(); build(); save();
+}
+function dirty(voiceToo) { stop(); if (voiceToo && S.voice) { S.voice = S.align = null; $('vStat').textContent = 'บทเปลี่ยนแล้ว ต้องทำเสียงใหม่'; } build(); save(); }
+let svT; function save() { clearTimeout(svT); svT = setTimeout(() => { if (S.plan && !S.plan.demo) store.set('ens_plan', JSON.stringify(S.plan)); }, 400); }
+function renderScenes() {
+  const P = S.plan, box = $('scenes');
+  box.replaceChildren(...P.scenes.map((s, i) => {
+    const d = el('div', { className: 'sc' }), say = el('textarea', { id: 'say' + i, value: s.say, rows: 3 }), big = el('input', { id: 'big' + i, value: s.big }), ic = el('select', { id: 'ic' + i });
+    const NM = { mic: 'ไมค์', film: 'ภาพยนตร์', tv: 'โทรทัศน์', music: 'เพลง', star: 'ดาว', heart: 'หัวใจ', trophy: 'รางวัล', calendar: 'ปฏิทิน', ticket: 'ตั๋ว', camera: 'กล้อง', megaphone: 'ประกาศ', chat: 'พูดคุย' };
+    Object.keys(ICONS).forEach(k => ic.append(el('option', { value: k, textContent: NM[k], selected: k === s.icon })));
+    say.onchange = () => { s.say = say.value.trim() || s.say; dirty(true); }; big.oninput = () => { s.big = big.value; dirty(); }; ic.onchange = () => { s.icon = ic.value; dirty(); };
+    const see = el('button', { type: 'button', textContent: 'ดูฉาก' }), del = el('button', { type: 'button', textContent: 'ลบ', disabled: P.scenes.length < 2 });
+    see.onclick = () => { stop(); S.t = Math.min(S.tl[i].a + 1.4, S.tl[i].b - .05); draw(); if (innerWidth <= 900) cv.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    del.onclick = () => { drop(s); P.scenes.splice(i, 1); renderScenes(); dirty(true); };
+    d.append(el('header', {}, el('span', { textContent: `ฉาก ${i + 1}${s.source ? ' ที่มา ' + s.source : ''}` }), el('span', {}, see, del)), el('label', { className: 'f' }, 'บทพากย์', say), el('div', { className: 'two' }, el('label', { className: 'f' }, 'ข้อความบนจอ', big), el('label', { className: 'f' }, 'ภาพ', ic)));
+    if (s.value) { const v = el('input', { id: 'val' + i, value: s.value }); v.oninput = () => { s.value = v.value; dirty(); }; d.append(el('label', { className: 'f' }, 'ตัวเลข', v)); }
+    if (s.type === 'list') { const v = el('textarea', { id: 'it' + i, value: s.items.join('\n'), rows: 3 }); v.oninput = () => { s.items = v.value.split('\n').map(x => x.trim()).filter(Boolean); dirty(); }; d.append(el('label', { className: 'f' }, 'รายการบนจอ บรรทัดละข้อ', v)); }
+    else if (s.sub || s.type === 'headline') { const v = el('input', { id: 'sub' + i, value: s.sub }); v.oninput = () => { s.sub = v.value; dirty(); }; if (s.type !== 'number') d.append(el('label', { className: 'f' }, 'ข้อความรอง', v)); }
+    d.append(mediaBox(s, i));
+    if (s.issue) { const b = el('p', { className: 'bad', textContent: s.issue.problem + ' ' }); if (s.issue.fix) { const f = el('button', { type: 'button', textContent: 'ใช้บทที่แก้แล้ว' }); f.onclick = () => { applyFix(s); renderScenes(); dirty(true); }; b.append(el('br'), 'แก้เป็น: ' + s.issue.fix, el('br'), f); } d.append(b); }
+    return d;
+  }), P.demo ? '' : links(P.sources));
+}
+$('bAdd').onclick = () => { S.plan.scenes.push(clean({ say: 'พิมพ์บทพากย์ของฉากใหม่', big: 'ข้อความใหม่' })); renderScenes(); dirty(true); };
+
+/* ---------- pictures and clips ---------- */
+const jget = async (u, h) => { const c = new AbortController(), to = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { headers: h || {}, signal: c.signal }); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return await r.json(); } finally { clearTimeout(to); } };
+const plain = h => (new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
+async function commons(q) {
+  const j = await jget('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=1280');
+  return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).map(p => { const x = (p.imageinfo || [])[0], m = (x && x.extmetadata) || {}, g = k => plain(m[k] && m[k].value); if (!x || !/jpeg|png|webp/.test(x.mime) || Math.min(x.width, x.height) < 400 || !g('LicenseShortName')) return null; return { kind: 'img', from: 'commons', url: x.thumburl || x.url, page: x.descriptionurl, title: p.title.replace(/^File:/, ''), desc: g('ImageDescription').slice(0, 220), date: g('DateTimeOriginal').slice(0, 30), credit: `ภาพ: ${(g('Artist') || 'ไม่ระบุชื่อ').slice(0, 40)} / ${g('LicenseShortName')} (ครอปภาพ)` }; }).filter(Boolean);
+}
+async function pexels(q) {
+  const H = { Authorization: $('kPx').value.trim() }, e = encodeURIComponent(q); if (!H.Authorization) return [];
+  const [v, p] = await Promise.allSettled([jget(`https://api.pexels.com/v1/videos/search?query=${e}&per_page=6`, H), jget(`https://api.pexels.com/v1/search?query=${e}&per_page=3`, H)]);
+  const bad = [v, p].find(x => x.status === 'rejected' && x.reason.status === 401); if (bad) throw new Error('Pexels key ไม่ถูกต้อง');
+  const vs = v.status === 'fulfilled' ? (v.value.videos || []).map(x => { const f = (x.video_files || []).filter(a => a.file_type === 'video/mp4' && Math.min(a.width, a.height) >= 540).sort((a, b) => a.width * a.height - b.width * b.height)[0]; return f && x.duration >= 3 && x.duration <= 60 ? { kind: 'vid', from: 'pexels', url: f.link, page: x.url, title: String(x.url).split('/').filter(Boolean).pop(), desc: `video ${x.duration}s`, credit: `ภาพประกอบ: ${(x.user && x.user.name) || ''} / Pexels`, thumb: x.image } : null; }).filter(Boolean) : [];
+  const ps = p.status === 'fulfilled' ? (p.value.photos || []).map(x => ({ kind: 'img', from: 'pexels', url: x.src.large2x, page: x.url, title: x.alt || '', desc: 'stock photo', credit: `ภาพประกอบ: ${x.photographer} / Pexels` })) : [];
+  return [...vs, ...ps];
+}
+async function decode(blob, kind) {
+  if (kind === 'img') return { img: await createImageBitmap(blob) };
+  const v = document.createElement('video'); v.muted = v.playsInline = v.loop = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none'; v.src = URL.createObjectURL(blob); document.body.append(v);
+  try { await new Promise((res, rej) => { const to = setTimeout(() => rej(new Error('วิดีโอเปิดไม่ได้')), 15000); v.onloadeddata = () => { clearTimeout(to); res(); }; v.onerror = () => { clearTimeout(to); rej(new Error('วิดีโอเปิดไม่ได้')); }; v.load(); }); try { await Promise.race([v.play(), new Promise(r => setTimeout(r, 1500))]); } catch (e) { } v.pause(); } catch (e) { v.remove(); throw e; }
+  return { video: v };
+}
+function drop(s) { const m = LIVE.get(s); if (m && m.video) { if (S.live === m.video) S.live = null; m.video.pause(); URL.revokeObjectURL(m.video.src); m.video.remove(); } LIVE.delete(s); }
+async function loadMedia(s, m) {
+  const c = new AbortController(), to = setTimeout(() => c.abort(), 60000); let b;
+  try { const r = await fetch(m.url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); b = await r.blob(); } finally { clearTimeout(to); }
+  const d = await decode(b, m.kind); drop(s); LIVE.set(s, { ...d, credit: m.credit }); s.media = m;
+}
+async function useNext(s, from) { const n = (s.cands || []).length; for (let k = 0; k < n; k++) { const i = (from + k) % n; try { await loadMedia(s, s.cands[i]); s.ci = i; return true; } catch (e) { } } return false; }
+function credits() { // keep the credit line of the post caption in step with the pictures in use
+  const l = [...new Set(S.plan.scenes.filter(s => LIVE.has(s) && s.media && s.media.page).map(s => s.media.credit + ' ' + s.media.page))], t = $('cap').value.replace(/\n*เครดิตภาพ\n[\s\S]*$/, ''); $('cap').value = l.length ? t + '\n\nเครดิตภาพ\n' + l.join('\n') : t;
+}
+const refresh = () => { renderScenes(); credits(); draw(); save(); };
+async function findMedia(say) {
+  const P = S.plan; if (P.demo) throw new Error('นี่คือบทตัวอย่าง หาข่าวจริงก่อน');
+  const sc = P.scenes.map((s, i) => ({ scene: i + 1, say: s.say, big: s.big }));
+  say('AI กำลังคิดว่าแต่ละฉากควรใช้ภาพอะไร');
+  const q = await ask(`คุณเป็นคนตัดต่อข่าวบันเทิง กำหนดคำค้นภาพให้ทุกฉากของบทนี้ ห้ามขาดฉาก
+บท: ${JSON.stringify(sc)}
+ข้อมูลข่าว: ${JSON.stringify((P.facts || []).map(f => ({ headline: f.headline, facts: f.facts })))}
+person = ชื่อคน วง สถานที่ หรืองานจริงที่ฉากนี้พูดถึง เขียนเป็นชื่ออังกฤษที่ใช้ทั่วไป ถ้าไม่มีให้เป็น ""
+person_th = ชื่อเดียวกันภาษาไทย
+stock = คำค้นคลิปประกอบภาษาอังกฤษ 2-4 คำ เป็นสิ่งของ สถานที่ หรือบรรยากาศ เช่น "cinema audience", "concert stage lights" ถ้าฉากพูดถึงข้อพิพาท คดี หรือเรื่องลบ ห้ามใช้คำที่จะได้ภาพหน้าคน ให้แต่ละฉากไม่ซ้ำกัน
+รูปแบบ: {"scenes":[{"scene":1,"person":"","person_th":"","stock":""}]}`, false);
+  const Q = P.scenes.map((_, i) => (q.scenes || []).find(x => +x.scene === i + 1) || {});
+  if (IN_CLAUDE) { P.scenes.forEach((s, i) => s.find = { person: String(Q[i].person || ''), stock: String(Q[i].stock || '') }); refresh(); return 'หน้า claude.ai ดึงไฟล์จากคลังภาพไม่ได้ AI เตรียมลิงก์ค้นไว้ให้ในแต่ละฉากแล้ว โหลดไฟล์ที่ชอบแล้วกด "ใส่เอง"'; }
+  const memo = {}, get = (f, x) => { x = String(x || '').trim(); if (!x) return Promise.resolve([]); const k = f.name + x; return memo[k] = memo[k] || f(x); };
+  let warn = '';
+  for (let i = 0; i < Q.length; i++) {
+    say(`กำลังค้นคลังภาพ ฉาก ${i + 1}/${Q.length}`);
+    const [a, b, c] = await Promise.all([get(commons, Q[i].person), get(commons, Q[i].person_th), get(pexels, Q[i].stock)].map(p => p.catch(e => { warn = /key/.test(e.message) ? e.message : warn || 'บางคลังภาพตอบไม่สำเร็จ'; return []; })));
+    let l = [...a.slice(0, 6), ...b.slice(0, 4), ...c]; if (!c.length) l.push(...(await get(commons, Q[i].stock).catch(() => [])).slice(0, 4));
+    const had = new Set(); Q[i].l = l.filter(x => !had.has(x.url) && had.add(x.url)).slice(0, 16);
+  }
+  if (P !== S.plan) return ''; if (!Q.some(x => x.l.length)) throw new Error(warn || 'ไม่พบภาพที่ใช้ได้');
+  say('AI กำลังเลือกภาพที่ตรงกับแต่ละฉาก');
+  const pick = await ask(`เลือกภาพหรือคลิปให้แต่ละฉากข่าว โดยดูจากชื่อไฟล์และคำอธิบาย
+${JSON.stringify(Q.map((x, i) => ({ scene: i + 1, say: P.scenes[i].say, person: x.person || '', options: x.l.map((m, id) => ({ id, type: m.kind, from: m.from, title: m.title, desc: m.desc, date: m.date })) })))}
+กติกา
+- รูปคนจาก commons ใช้ได้เฉพาะเมื่อชื่อไฟล์หรือคำอธิบายระบุชื่อคนนั้นชัดเจน ถ้าไม่แน่ใจว่าเป็นคนเดียวกันห้ามเลือก
+- ภาพสต็อกห้ามสื่อว่าเป็นคนหรือเหตุการณ์จริงในข่าว
+- สลับรูปกับคลิป ไม่ใช้ภาพซ้ำกันข้ามฉาก
+- ids เรียงจากเหมาะที่สุด ไม่เกิน 5 ตัว ถ้าไม่มีตัวไหนเหมาะให้เป็น []
+รูปแบบ: {"scenes":[{"scene":1,"ids":[0,3]}]}`, false);
+  const used = new Set(); let ok = 0;
+  for (let i = 0; i < Q.length; i++) {
+    if (P !== S.plan) return ''; const s = P.scenes[i], x = (pick.scenes || []).find(y => +y.scene === i + 1); if (!s || (s.media && s.media.own && LIVE.has(s))) { if (s) ok++; continue; }
+    s.cands = [...new Set((x && Array.isArray(x.ids) ? x.ids : []).map(Number))].map(id => Q[i].l[id]).filter(Boolean).sort((a, b) => used.has(a.url) - used.has(b.url));
+    say(`กำลังใส่ภาพ ฉาก ${i + 1}/${Q.length}`); drop(s); delete s.media;
+    if (await useNext(s, 0)) { ok++; used.add(s.media.url); draw(); }
+  }
+  refresh(); return `ใส่ภาพแล้ว ${ok} จาก ${Q.length} ฉาก ฉากที่ไม่มีภาพใช้กราฟิกแทน${$('kPx').value.trim() ? '' : ' ใส่ Pexels key จะได้คลิปวิดีโอด้วย'}${warn ? ' (' + warn + ')' : ''}`;
+}
+$('bMedia').onclick = async () => { if (S.busy) return; stop(); busy('bMedia', true); busy('bMake', true); try { $('mStat').textContent = await findMedia(t => $('mStat').textContent = t); } catch (e) { $('mStat').textContent = 'ไม่สำเร็จ: ' + (e.message || e); } busy('bMedia', false); busy('bMake', false); };
+async function ownFile(s, f) { const kind = /^video/.test(f.type) || /\.(mov|mp4|m4v|webm)$/i.test(f.name) ? 'vid' : 'img', d = await decode(f, kind); drop(s); s.media = { kind, own: true, credit: 'ภาพ: ' + ($('chan').value.trim() || 'ของช่อง') }; LIVE.set(s, { ...d, credit: s.media.credit }); }
+$('one').onchange = async e => { const f = e.target.files[0], s = S.oneFor; if (f && s) try { stop(); await ownFile(s, f); refresh(); $('mStat').textContent = 'ใส่ไฟล์แล้ว'; } catch (x) { $('mStat').textContent = 'เปิดไฟล์นี้ไม่ได้ ลอง JPG, PNG หรือ MP4'; } e.target.value = ''; };
+function mediaBox(s, i) {
+  const m = LIVE.get(s), d = el('div', { className: 'med' }), c = el('canvas', { className: 'th', width: 168, height: 208 }), x = c.getContext('2d'), src = m && (m.video || m.img), info = el('div');
+  if (src) { const w = src.videoWidth || src.width, h = src.videoHeight || src.height, r = Math.max(168 / w, 208 / h); x.drawImage(src, (168 - w * r) / 2, (208 - h * r) * .3, w * r, h * r); } else { x.fillStyle = PAL[i % 4].bg; x.fillRect(0, 0, 168, 208); x.translate(84, 104); x.scale(.3, .3); x.fillStyle = x.strokeStyle = PAL[i % 4].ic; A2 = PAL[i % 4].ic2; ICONS[s.icon](x); }
+  const p = el('p'); if (m && s.media.page && /^https:/.test(s.media.page)) p.append((m.video ? 'คลิป ' : 'รูป ') + (s.media.title || '').slice(0, 70) + ' ', el('a', { href: s.media.page, target: '_blank', rel: 'noopener', textContent: 'ดูต้นฉบับ' })); else p.textContent = m ? 'ไฟล์ของคุณ' : 'ใช้กราฟิก';
+  info.append(p); if (!m && s.find) { const f = el('p'); if (s.find.person) f.append(el('a', { href: 'https://commons.wikimedia.org/w/index.php?ns6=1&search=' + encodeURIComponent(s.find.person), target: '_blank', rel: 'noopener', textContent: 'หารูป ' + s.find.person }), ' '); if (s.find.stock) f.append(el('a', { href: 'https://www.pexels.com/search/videos/' + encodeURIComponent(s.find.stock) + '/', target: '_blank', rel: 'noopener', textContent: 'หาคลิป ' + s.find.stock })); info.append(f); }
+  const row = el('div', { className: 'row' }), b = (t, f) => { const q = el('button', { type: 'button', textContent: t }); q.onclick = f; row.append(q); return q; };
+  if ((s.cands || []).length > (m ? 1 : 0)) b(m ? 'เปลี่ยนภาพ' : 'ใส่ภาพที่ AI เลือก', async e => { stop(); e.target.disabled = true; e.target.textContent = 'กำลังโหลด…'; await useNext(s, m ? (s.ci || 0) + 1 : s.ci || 0); refresh(); });
+  b('ใส่เอง', () => { S.oneFor = s; $('one').click(); }); if (m) b('เอาออก', () => { stop(); drop(s); delete s.media; refresh(); });
+  info.append(row); d.append(c, info); return d;
+}
+
+/* ---------- voice ---------- */
+async function voice() {
+  const key = $('kEl').value.trim(); if (!/^sk_/.test(key)) { openKeys('kEl'); throw new Error('ใส่ ElevenLabs key ที่ขึ้นต้นด้วย sk_ ก่อน'); }
+  const parts = []; let cur = ''; for (const s of S.plan.scenes) { if (cur && (cur + '\n' + s.say).length > 900) { parts.push(cur); cur = s.say; } else cur = cur ? cur + '\n' + s.say : s.say; } parts.push(cur);
+  const models = [...new Set([$('mEl').value.trim() || 'eleven_v3', 'eleven_v3'])], bufs = [], al = []; let good = null;
+  for (let i = 0; i < parts.length; i++) {
+    let got = null, err = '';
+    for (const model_id of good ? [good] : models) {
+      $('vStat').textContent = `ElevenLabs กำลังพากย์ ช่วง ${i + 1}/${parts.length}`;
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 150000);
+      try {
+        const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent($('vEl').value.trim())}/with-timestamps?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify({ text: parts[i], model_id }), signal: ctl.signal });
+        if (!r.ok) { let m = ''; try { const j = await r.json(); m = (j.detail && (j.detail.message || j.detail.status)) || ''; } catch (e) { } err = `ElevenLabs ${r.status} ${m}`; if (r.status === 401 || r.status === 402) break; continue; }
+        got = await r.json(); good = model_id; break;
+      } catch (e) { err = e.name === 'AbortError' ? 'ElevenLabs ตอบช้าเกินไป' : 'เชื่อมต่อ ElevenLabs ไม่ได้'; } finally { clearTimeout(to); }
+    }
+    if (!got) throw new Error(err);
+    const bin = atob(got.audio_base64), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    bufs.push(await loadAudio(new Blob([u8]))); al.push(got.alignment || got.normalized_alignment || null);
+  }
+  const sr = bufs[0].sampleRate, gap = Math.round(sr * .2), out = new AudioBuffer({ length: bufs.reduce((a, b) => a + b.length + gap, 0), numberOfChannels: 1, sampleRate: sr }), times = []; let off = 0;
+  bufs.forEach((b, i) => { out.getChannelData(0).set(b.getChannelData(0), off); if (al[i]) al[i].characters.forEach((ch, k) => { if (!/\s/.test(ch)) times.push(al[i].character_start_times_seconds[k] + off / sr); }); off += b.length + gap; });
+  S.voice = out; S.align = al.every(Boolean) && times.length ? times : null;
+}
+$('bMake').onclick = async () => {
+  if (S.busy) return; if (S.plan.demo) { $('vStat').textContent = 'นี่คือบทตัวอย่าง กด "ให้ AI หาข่าว" ก่อน'; return; }
+  if (S.plan.scenes.some(s => s.issue) && !S.okIssue) { S.okIssue = true; $('vStat').textContent = 'ยังมีจุดที่ AI เตือนอยู่ในบท แก้ก่อน หรือกดอีกครั้งถ้าตรวจเองแล้ว'; return; }
+  S.okIssue = false; ctx(); S.busy = true; busy('bMake', true);
+  try { if (!S.voice) { if (IN_CLAUDE) throw new Error('หน้า claude.ai เรียก ElevenLabs ไม่ได้ กด "ใส่ไฟล์เสียงเอง" แทน'); await voice(); build(); } $('vStat').textContent = `เสียงพร้อม ยาว ${fmt(S.dur)} กำลังตัดต่อ อย่าเพิ่งปิดหน้านี้`; if (innerWidth <= 900) cv.scrollIntoView({ behavior: 'smooth' }); await doExport(); $('vStat').textContent = S.blob ? 'คลิปเสร็จแล้ว' : 'เสียงพร้อมแล้ว แต่สร้างไฟล์ไม่สำเร็จ ลองกดสร้างไฟล์ MP4 อีกครั้ง'; }
+  catch (e) { $('vStat').textContent = 'ไม่สำเร็จ: ' + (e.message || e); }
+  S.busy = false; busy('bMake', false); $('bExport').disabled = !S.voice;
+};
+$('bMp3').onclick = () => $('mp3').click(); $('bPics').onclick = () => $('pics').click();
+$('mp3').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('vStat').textContent = 'กำลังอ่านไฟล์เสียง…'; try { stop(); S.voice = await loadAudio(f); S.align = null; build(); $('vStat').textContent = `ใส่เสียงแล้ว ยาว ${fmt(S.dur)} จับซับจากจังหวะหยุดของเสียง`; $('eStat').textContent = 'พร้อมสร้างไฟล์'; } catch (x) { $('vStat').textContent = 'อ่านไฟล์เสียงนี้ไม่ได้ ลอง MP3'; } e.target.value = ''; };
+$('pics').onchange = async e => { const f = [...e.target.files].slice(0, S.plan.scenes.length); let n = 0; stop(); for (let i = 0; i < f.length; i++) try { $('pStat').textContent = `กำลังใส่ไฟล์ ${i + 1}/${f.length}`; await ownFile(S.plan.scenes[i], f[i]); n++; } catch (x) { } $('pStat').textContent = n ? `ใส่แล้ว ${n} ไฟล์` : 'เปิดไฟล์ไม่ได้ ลอง JPG, PNG หรือ MP4'; e.target.value = ''; refresh(); };
+$('music').onchange = () => { stop(); build(); }; $('chan').oninput = () => { store.set('ens_chan', $('chan').value); draw(); };
+
+/* ---------- export ---------- */
+async function doExport() {
+  stop(); $('bExport').disabled = $('bSave').disabled = true; $('outVid').style.display = 'none'; S.blob = null; const R = +$('res').value; S.filename = 'entertainment_news.mp4';
+  try {
+    await document.fonts.load('800 60px Kanit', 'ข่าว'); let b = null;
+    S.mode = 'off'; if (window.VideoEncoder && window.Mp4Muxer) try { b = await exportWebCodecs(1, R); } catch (e) { console.warn('webcodecs', e && e.message); }
+    if (!b) { S.mode = 'run'; b = await exportRealtime(1, R); }
+    S.blob = b; $('prog').style.width = '100%'; $('eStat').textContent = `เสร็จแล้ว ${(b.size / 1048576).toFixed(1)} MB ยาว ${fmt(S.dur)}`;
+    if (S.vurl) URL.revokeObjectURL(S.vurl); const v = $('outVid'); v.src = S.vurl = URL.createObjectURL(b); v.style.display = 'block'; $('bSave').disabled = false;
+  } catch (e) { $('eStat').textContent = 'สร้างไฟล์ไม่สำเร็จ: ' + (e.message || e); }
+  S.mode = 'still'; if (S.live) { S.live.pause(); S.live = null; } draw();
+  $('bExport').disabled = false;
+}
+$('bExport').onclick = () => { ctx(); doExport(); };
+$('bSave').onclick = async () => {
+  if (!S.blob) return; const file = new File([S.blob], S.filename, { type: S.blob.type });
+  if (IN_CLAUDE) { try { const d = await claude.use('downloads'); if (!d) throw 0; await d.save({ filename: S.filename, data: S.blob }); $('eStat').textContent = 'ส่งไฟล์ให้บันทึกแล้ว'; } catch (e) { $('eStat').textContent = 'บันทึกจากปุ่มไม่ได้ กดค้างที่วิดีโอแล้วเลือกบันทึก'; } return; }
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = el('a', { href: S.vurl, download: S.filename }); document.body.append(a); a.click(); a.remove();
+};
+$('bCopy').onclick = async () => { try { await navigator.clipboard.writeText($('cap').value); $('bCopy').textContent = 'คัดลอกแล้ว'; } catch (e) { $('cap').select(); } setTimeout(() => $('bCopy').textContent = 'คัดลอกแคปชั่น', 1500); };
+
+/* ---------- one button ---------- */
+const STEPS = ['หาข่าว', 'เขียนบท', 'ตรวจและแก้', 'พากย์เสียง', 'ตัดต่อ'];
+function step(n) { $('steps').hidden = false; $('steps').replaceChildren(...STEPS.map((t, i) => el('li', { textContent: t, className: i < n ? 'ok' : i === n ? 'on' : '' }))); if (S.halt) throw new Error('หยุดตามที่กดแล้ว ทำต่อเองจากขั้นนี้ได้'); }
+$('bStop').onclick = () => { S.halt = true; $('aStat').textContent = 'จะหยุดเมื่อขั้นนี้เสร็จ'; };
+$('bAuto').onclick = async () => {
+  if (S.busy || S.auto) return; const say = t => $('aStat').textContent = t; let lock = null;
+  if (!IN_CLAUDE) { const need = !$($('eng').value === 'claude' ? 'kAnt' : 'kOai').value.trim() ? ($('eng').value === 'claude' ? 'Anthropic' : 'OpenAI') : !/^sk_/.test($('kEl').value.trim()) ? 'ElevenLabs' : ''; if (need) { openKeys({ OpenAI: 'kOai', Anthropic: 'kAnt', ElevenLabs: 'kEl' }[need]); say(`ใส่ ${need} key ก่อน แล้วกดอีกครั้ง`); return; } }
+  S.auto = true; S.halt = false; ctx(); const off = ['bAuto', 'bFind', 'bWrite', 'bCheck', 'bMake', 'bMedia', 'bAdd']; busy('bAuto', true); $('bStop').hidden = false;
+  try { lock = await navigator.wakeLock.request('screen'); } catch (e) { }
+  try {
+    step(0); say('กำลังหาข่าวเด่น'); if (!await $('bFind').onclick()) throw new Error($('fStat').textContent); if (!S.news.length) throw new Error('ไม่พบข่าวในช่วงนี้ ลองขยายช่วงเวลา');
+    const real = n => (n.sources || []).filter(x => x && S.links.has(norm(x.url))).length, best = S.news.map((n, i) => ({ i, k: Math.min(2, real(n)) })).filter(x => x.k).sort((a, b) => b.k - a.k || a.i - b.i)[0];
+    if (!best) throw new Error('ลิงก์ข่าวที่ได้ยืนยันไม่ได้ เลือกข่าวเองจากรายการด้านล่าง');
+    S.news.forEach((_, i) => $('n' + i).checked = i === best.i); const head = S.news[best.i].headline;
+    step(1); say('ทำข่าว: ' + head); if (!await $('bWrite').onclick()) throw new Error($('wStat').textContent);
+    step(2); const P = S.plan;
+    for (let k = 0; k < 2 && P.checked && P.scenes.some(s => s.issue); k++) { say('AI กำลังแก้จุดที่ผิดและตรวจซ้ำ'); P.scenes.forEach(s => { if (s.issue && s.issue.fix) applyFix(s); }); renderScenes(); dirty(true); await check(); }
+    if (!P.checked) throw new Error('ตรวจข้อเท็จจริงไม่สำเร็จ จึงยังไม่ทำเสียง กดตรวจอีกรอบแล้วอนุมัติเอง');
+    const bad = P.scenes.filter(s => s.issue); // still unconfirmed after two rounds: leave it out of the clip
+    if (bad.length) { if (bad.includes(P.scenes[0]) || P.scenes.length - bad.length < 3) throw new Error('ยังมีจุดที่ยืนยันไม่ได้ในส่วนสำคัญของบท ดูแถบสีชมพูแล้วแก้ก่อนอนุมัติ'); bad.forEach(drop); P.scenes = P.scenes.filter(s => !s.issue); renderScenes(); dirty(true); credits(); }
+    if (IN_CLAUDE) { step(3); say('บทพร้อมแล้ว หน้า claude.ai พากย์เองไม่ได้ ใส่ไฟล์เสียงแล้วกดทำคลิป'); return; }
+    step(3); say('กำลังพากย์เสียง'); S.busy = true; try { await voice(); build(); } finally { S.busy = false; }
+    step(4); say('กำลังตัดต่อ อย่าเพิ่งปิดหน้านี้'); S.busy = true; try { await doExport(); } finally { S.busy = false; }
+    if (!S.blob) throw new Error($('eStat').textContent);
+    $('vStat').textContent = `เสียงพร้อม ยาว ${fmt(S.dur)}`; store.set('ens_done', JSON.stringify([head, ...done()].slice(0, 30))); S.halt = false; step(5);
+    say(`เสร็จแล้ว: ${head}${bad.length ? ` ตัดออก ${bad.length} ฉากที่ยืนยันไม่ได้` : ''} ดูคลิปให้จบก่อนโพสต์`); $('outVid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) { say(e.message || String(e)); }
+  finally { S.auto = false; off.forEach(b => busy(b, false)); $('bExport').disabled = !S.voice; $('bStop').hidden = true; if (lock) lock.release().catch(() => { }); }
+};
+
+/* ---------- start ---------- */
+['kOai', 'kAnt', 'kEl', 'kPx', 'mGpt', 'mAnt', 'vEl', 'mEl'].forEach(id => { const v = IN_CLAUDE ? '' : store.get('dcs_' + id); if (v) $(id).value = v; $(id).addEventListener('change', () => { store.set('dcs_' + id, $(id).value.trim()); keyState(); }); });
+$('eng').value = store.get('ens_eng') || (!$('kOai').value && $('kAnt').value ? 'claude' : 'gpt');
+const modeText = () => { $('mode').textContent = IN_CLAUDE ? 'ใช้ Claude ในหน้านี้' : $('eng').value === 'claude' ? 'ใช้ Claude ผ่าน API' : 'ใช้ GPT ผ่าน API'; };
+$('eng').onchange = () => { store.set('ens_eng', $('eng').value); modeText(); keyState(); }; modeText();
+if (IN_CLAUDE) document.querySelectorAll('#api input,#api select,#api button').forEach(e => e.disabled = true);
+keyState();
+if (store.get('ens_chan')) $('chan').value = store.get('ens_chan');
+if (IN_CLAUDE) { $('bMake').textContent = 'อนุมัติบท แล้วทำคลิป'; $('vNote').textContent = 'บน claude.ai หน้าเว็บเรียก ElevenLabs ไม่ได้ ให้คัดลอกบทไปทำเสียงที่ ElevenLabs แล้วกด "ใส่ไฟล์เสียงเอง"'; const b = el('button', { type: 'button', textContent: 'คัดลอกบทพากย์' }); b.onclick = async () => { try { await navigator.clipboard.writeText(S.plan.scenes.map(s => s.say).join('\n')); b.textContent = 'คัดลอกแล้ว'; } catch (e) { b.textContent = 'คัดลอกไม่ได้'; } setTimeout(() => b.textContent = 'คัดลอกบทพากย์', 1500); }; $('vNote').after(b); }
+const DEMO = { demo: true, scenes: [
+  { type: 'headline', icon: 'film', say: 'ดาวตกที่บางรัก หนังรักไซไฟฟอร์มใหญ่ ประกาศวันฉายแล้ว', big: 'ดาวตกที่บางรัก เคาะวันฉาย', sub: 'หนังรักไซไฟเรื่องสมมติ' },
+  { type: 'number', icon: 'ticket', value: '120 ล้าน', say: 'ทีมงานเปิดเผยว่า ใช้ทุนสร้างหนึ่งร้อยยี่สิบล้านบาท', big: 'ทุนสร้างทั้งเรื่อง' },
+  { type: 'list', icon: 'calendar', items: ['ตัวอย่างแรก 14 ก.พ.', 'รอบสื่อ 1 เม.ย.', 'เข้าโรง 9 เม.ย.'], say: 'ตัวอย่างแรกมาวันวาเลนไทน์ รอบสื่อต้นเมษายน แล้วเข้าโรงวันที่เก้า', big: 'สามวันที่ต้องจด' },
+  { type: 'ask', icon: 'chat', say: 'ใครจะไปดูรอบแรก คอมเมนต์บอกกันได้เลย', big: 'รอบแรก ใครไปบ้าง' }].map(clean) };
+let start = DEMO; try { const p = JSON.parse(store.get('ens_plan')); if (p && p.scenes && p.scenes.length) start = p; } catch (e) { }
+setPlan(start); S.t = 1.5; draw(); view();
+if (!start.demo && !IN_CLAUDE) (async () => { for (const s of start.scenes) if (s.media && s.media.url && !LIVE.has(s)) try { await loadMedia(s, s.media); } catch (e) { } if (S.plan === start) refresh(); })();
+(document.fonts ? Promise.all(['500', '700', '800'].map(w => document.fonts.load(w + ' 60px Kanit', 'ข่าว A1'))) : Promise.resolve()).then(() => { build(); }).catch(() => { });
+window.__app = { S, draw, LIVE };
+}
+</script>
+</body>
+</html>
