@@ -280,11 +280,21 @@ function backdrop(c, p, i, T) {
   else { c.save(); c.translate((T * 60) % 240, 0); for (let k = -12; k < 8; k++) { c.beginPath(); c.moveTo(k * 240, H0); c.lineTo(k * 240 + 1100, 0); c.lineTo(k * 240 + 1220, 0); c.lineTo(k * 240 + 120, H0); c.fill(); } c.restore(); }
 }
 function fit(c, text, maxW, maxLines, from, to, w = 800, maxH = 1e4) { let s = from, l; for (; s >= to; s -= 6) { c.font = F(w, s); l = wrap(c, text, maxW); if (l.length <= maxLines && l.length * (s * 1.42 + 10) <= maxH && l.every(x => c.measureText(x).width <= maxW)) break; } return { s: Math.max(s, to), l: l.slice(0, maxLines + 1) }; }
-function slabs(c, text, y, t, p, maxLines = 3, from = 124) {
-  const { s, l } = fit(c, text, 860, maxLines, from, 60, 800, 1400 - y), h = Math.round(s * 1.42);
-  c.font = F(800, s); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  l.forEach((x, i) => { const k = eOut((t - .12 - i * .13) / .4); if (k <= 0) return; const w = c.measureText(x).width + 56, yy = y + i * (h + 10); c.save(); c.beginPath(); c.rect(70, yy - 6, (w + 6) * k, h + 12); c.clip(); c.fillStyle = p.slab; c.fillRect(70, yy, w, h); c.fillStyle = p.st; c.fillText(x, 98, yy + h * .73); c.restore(); });
-  return y + l.length * (h + 10);
+function ink(c, s) { const m = c.measureText('ปื้ป้ตื่ฎู'); return { up: Math.max(s * .95, m.actualBoundingBoxAscent) + s * .05, dn: Math.max(s * .25, m.actualBoundingBoxDescent) + s * .05 }; } // room for stacked Thai marks
+function slabBox(c, text, maxLines, from, maxH = 1e4) { let f, n; for (let s0 = from; ; s0 -= 6) { f = fit(c, text, 860, maxLines, s0, 56); c.font = F(800, f.s); n = ink(c, f.s); if (f.l.length * (n.up + n.dn + 10) <= maxH || s0 <= 56) break; } return { ...f, ...n, h: n.up + n.dn, H: f.l.length * (n.up + n.dn + 10) }; }
+function slabs(c, text, y, t, p, maxLines = 3, from = 124, bg, fg) {
+  if (!String(text).trim()) return y; const f = slabBox(c, text, maxLines, from, 1400 - y);
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = F(800, f.s);
+  f.l.forEach((x, i) => { const k = eOut((t - .12 - i * .13) / .4); if (k <= 0) return; const w = c.measureText(x).width + 56, yy = y + i * (f.h + 10); c.save(); c.beginPath(); c.rect(70, yy - 4, (w + 6) * k, f.h + 8); c.clip(); c.fillStyle = bg || p.slab; c.fillRect(70, yy, w, f.h); c.fillStyle = fg || p.st; c.fillText(x, 98, yy + f.up); c.restore(); });
+  return y + f.H;
+}
+function overlay(c, p, sc, t, dur, big, items) { // text on a full-screen picture: small boxes stacked up from just above the subtitles
+  const base = 1362, list = sc.type === 'list' && items.length ? items : null, num = sc.type === 'number' && sc.value ? sc.value : '';
+  if (!list && !num && dur > 6) { const out = clamp((t - 3.8) / .4); if (out >= 1) return; c.globalAlpha = 1 - out; } // title leaves the picture clear
+  const rows = []; if (num) rows.push({ x: num, n: 1, f: 150, d: 0 }); if (big.trim()) rows.push({ x: big, n: 2, f: list || num ? 78 : 96, d: num ? .3 : 0, slab: 1 }); (list || []).forEach((x, n) => rows.push({ x, n: 1, f: 62, d: .6 + n * Math.min(2.2, Math.max(.45, (dur - 1.4) / (list.length + .3))) }));
+  let y = base - rows.reduce((q, w) => q + slabBox(c, w.x, w.n, w.f).H + 6, 0);
+  for (const w of rows) { const H = slabBox(c, w.x, w.n, w.f).H; slabs(c, w.x, y, t - w.d, p, w.n, w.f, w.slab ? p.slab : INK, w.slab ? p.st : '#fff'); y += H + 6; }
+  c.globalAlpha = 1;
 }
 function picture(c, p, sc, i, t, y, sz) {
   const k = back(t / .55); if (k <= 0) return;
@@ -302,8 +312,9 @@ function footage(c, m, sc, i, t, h) {
     if (S.mode === 'run') { if (S.live !== v) { if (S.live) S.live.pause(); S.live = v; v.currentTime = want; } if (v.paused) v.play().catch(() => { }); else if (Math.abs(v.currentTime - want) > .4) v.currentTime = want; }
     else if (S.mode === 'still') { if (S.live) { S.live.pause(); S.live = null; } if (Math.abs(v.currentTime - want) > .06 && !v.seeking) { v.addEventListener('seeked', () => S.mode === 'still' && draw(), { once: true }); v.currentTime = want; } }
   }
-  const z = v ? 1 : S.plan.story ? (i % 2 ? 1.16 - Math.min(.13, t * .014) : 1.03 + Math.min(.13, t * .014)) : 1.03 + Math.min(.12, t * .014), r = Math.max(W0 / w, h / hh) * z, dw = w * r, dh = hh * r, dx = (W0 - dw) / 2 + (v ? 0 : Math.sin(i * 2.1) * Math.min(18, (dw - W0) / 2) * clamp(t / 6)), dy = -(dh - h) * (S.plan.story ? .5 : hh > w ? .22 : .4);
-  c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(W0, 0); c.lineTo(W0, h - 60); c.lineTo(0, h + 60); c.closePath(); c.fillStyle = INK; c.fill(); c.clip();
+  const z = v ? 1 : i % 2 ? 1.15 - Math.min(.11, t * .012) : 1.03 + Math.min(.11, t * .012), r = Math.max(W0 / w, H0 / hh) * z, dw = w * r, dh = hh * r, slack = dw - W0;
+  const dx = -slack / 2 + (v ? 0 : (i % 2 ? 1 : -1) * Math.min(slack * .16, 150) * (clamp(t / 9) * 2 - 1)), dy = -(dh - H0) * (hh > w && !S.plan.story ? .35 : .5);
+  c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(W0, 0); c.lineTo(W0, H0); c.lineTo(0, H0); c.closePath(); c.fillStyle = INK; c.fill(); c.clip();
   try { c.drawImage(src, dx, dy, dw, dh); } catch (e) { } c.restore();
 }
 async function prepFrame(T) { // exact video frame for the file export
@@ -317,7 +328,7 @@ function drawFrame(c, T) {
   const sc = P.scenes[i]; if (!sc) return; const p = PAL[i % 4], t = T - S.tl[i].a;
   c.save(); c.beginPath(); c.rect(0, 0, W0, H0); c.clip();
   backdrop(c, p, i, T);
-  const md = LIVE.get(sc), hm = md ? P.story ? H0 + 60 : (sc.type === 'list' ? 640 : sc.type === 'number' && sc.value ? 860 : 960) : 0;
+  const md = LIVE.get(sc), hm = H0 + 60;
   if (md) footage(c, md, sc, i, t, hm);
   // channel strip
   c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = F(800, 46);
@@ -326,7 +337,8 @@ function drawFrame(c, T) {
   c.font = F(700, 38); const dt = P.demo ? 'ตัวอย่าง' : P.date || '', dw = c.measureText(dt).width; if (dt) { c.fillStyle = '#fff'; c.fillRect(70 + cw + 56, 130, dw + 44, 84); c.fillStyle = INK; c.fillText(dt, 70 + cw + 78, 186); }
   // body
   const big = sc.big || '', sub = sc.sub || '', items = (sc.items || []).filter(Boolean).slice(0, 4);
-  if (sc.type === 'number' && sc.value) {
+  if (md) overlay(c, p, sc, t, S.tl[i].b - S.tl[i].a, big, items);
+  else if (sc.type === 'number' && sc.value) {
     if (!md) picture(c, p, sc, i, t, 430, .5);
     const m = String(sc.value).match(/^([^\d]*)([\d,]+(?:\.\d+)?)(.*)$/); let v = String(sc.value);
     if (m && t < 1 && parseFloat(m[2].replace(/,/g, '')) > 20) { const n = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, plain = !/,/.test(m[2]); const x = (n * eOut(t / .9)).toFixed(dec); v = m[1] + (plain ? x : Number(x).toLocaleString('en-US', { minimumFractionDigits: dec })) + m[3]; }
@@ -344,8 +356,10 @@ function drawFrame(c, T) {
   }
   // subtitle
   const cp = S.caps.find(x => T >= x.a && T < x.b);
-  if (cp) { c.font = F(700, 60); let s = 60, l = wrap(c, cp.s, 880); if (l.length > 2) { s = 50; c.font = F(700, s); l = wrap(c, cp.s, 900); } const h = l.length * s * 1.42 + 34, w = Math.max(...l.map(x => c.measureText(x).width)) + 70, y = 1500 - h / 2; c.fillStyle = INK; rr(c, 540 - w / 2, y, w, h, 18); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; l.forEach((x, n) => c.fillText(x, 540, y + 17 + s * 1.03 + n * s * 1.42)); }
-  if (md) { const tx = md.credit; c.font = F(500, 28); c.textAlign = 'left'; const w = Math.min(880, c.measureText(tx).width + 28); c.fillStyle = 'rgba(28,15,31,.85)'; c.fillRect(70, 222, w, 46); c.fillStyle = '#fff'; c.fillText(tx, 84, 255, 852); }
+  if (cp) { let sz = 60, l; for (; sz >= 48; sz -= 3) { c.font = F(700, sz); l = wrap(c, cp.s, 920); if (l.length === 1) break; } // one line if it fits, otherwise two even lines
+    if (l.length > 1) { sz = 52; c.font = F(700, sz); const full = c.measureText(cp.s).width; l = wrap(c, cp.s, Math.min(920, full * .58)); if (l.length > 2) l = wrap(c, cp.s, 920); }
+    const n = ink(c, sz), lh = sz * 1.5, h = (l.length - 1) * lh + n.up + n.dn + 10, w = Math.max(...l.map(x => c.measureText(x).width)) + 64, y = Math.min(1500 - h / 2, 1596 - h); c.fillStyle = INK; rr(c, 540 - w / 2, y, w, h, 18); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; l.forEach((x, k) => c.fillText(x, 540, y + 5 + n.up + k * lh)); }
+  if (md && !sc.media?.own) { const tx = md.credit; c.font = F(500, 26); c.textAlign = 'center'; const w = Math.min(880, c.measureText(tx).width + 28); c.fillStyle = 'rgba(28,15,31,.7)'; c.fillRect(540 - w / 2, 1686, w, 42); c.fillStyle = '#fff'; c.fillText(tx, 540, 1716, 852); }
   // source line
   const src = P.demo ? '' : (sc.source || (P.sources || []).map(x => x.name).slice(0, 2).join(', ')); if (src) { const tx = src.startsWith('ที่มา') ? src : 'ที่มา: ' + src; c.font = F(500, 32); c.textAlign = 'center'; const w = Math.min(900, c.measureText(tx).width + 40); c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(540 - w / 2, 1620, w, 56); c.fillStyle = INK; c.fillText(tx, 540, 1660, 860); }
   // progress and wipe between scenes
@@ -797,9 +811,9 @@ $('bAdd').onclick = () => { S.plan.scenes.push(clean({ say: 'พิมพ์บ�
 const jget = async (u, h) => { const c = new AbortController(), to = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { headers: h || {}, signal: c.signal }); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return await r.json(); } finally { clearTimeout(to); } };
 const plain = h => (new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
 async function commons(q, tag) {
-  const go = () => jget('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=1280');
+  const go = () => jget('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=1920');
   let j = await go(); for (let n = 1; j.error && n < 4; n++) { await new Promise(r => setTimeout(r, n * 2500)); j = await go(); } if (j.error) throw new Error('Wikimedia ไม่ว่าง');
-  return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).map(p => { const x = (p.imageinfo || [])[0], m = (x && x.extmetadata) || {}, g = k => plain(m[k] && m[k].value); if (!x || !/jpeg|png|webp/.test(x.mime) || Math.min(x.width, x.height) < (tag ? 300 : 400) || !g('LicenseShortName')) return null; return { kind: 'img', from: 'commons', tag: tag || '', small: (x.thumburl || x.url).replace('/1280px-', '/330px-'), url: x.thumburl || x.url, page: x.descriptionurl, title: p.title.replace(/^File:/, ''), desc: g('ImageDescription').slice(0, 220), date: g('DateTimeOriginal').slice(0, 30), credit: `ภาพ: ${(g('Artist') || 'ไม่ระบุชื่อ').slice(0, 40)} / ${g('LicenseShortName')} (ครอปภาพ)` }; }).filter(Boolean);
+  return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).map(p => { const x = (p.imageinfo || [])[0], m = (x && x.extmetadata) || {}, g = k => plain(m[k] && m[k].value); if (!x || !/jpeg|png|webp/.test(x.mime) || Math.min(x.width, x.height) < (tag ? 300 : 400) || !g('LicenseShortName')) return null; return { kind: 'img', from: 'commons', tag: tag || '', small: (x.thumburl || x.url).replace('/1920px-', '/330px-'), url: x.thumburl || x.url, page: x.descriptionurl, title: p.title.replace(/^File:/, ''), desc: g('ImageDescription').slice(0, 220), date: g('DateTimeOriginal').slice(0, 30), credit: `ภาพ: ${(g('Artist') || 'ไม่ระบุชื่อ').slice(0, 40)} / ${g('LicenseShortName')} (ครอปภาพ)` }; }).filter(Boolean);
 }
 async function named(q) { // Wikidata knows who the name is; Commons lists the files tagged as showing that very item
   const out = [];
@@ -916,10 +930,10 @@ let artModel = '';
 async function artFor(s) { // drawn, never photo-like, never a likeness of someone in the news
   const key = $('kOai').value.trim(); if (!key) { openKeys('kOai'); throw new Error('ต้องใช้ OpenAI key'); }
   if (!artModel) { try { const j = await jget('https://api.openai.com/v1/models', { Authorization: 'Bearer ' + key }), v = x => parseFloat(x.slice(10)) || 1; artModel = (j.data || []).map(m => m.id).filter(x => /^gpt-image-\d+(\.\d+)?$/.test(x)).sort((a, b) => v(b) - v(a))[0] || 'gpt-image-1'; } catch (e) { artModel = 'gpt-image-1'; } }
-  const P = S.plan, prompt = P.story ? `${LOOK_ART}\nCharacters (keep exactly the same look as the reference picture): ${P.cast || ''}\nScene: ${s.draw || s.say}\nVertical full-page picture-book illustration. Characters and action in the middle, simple calm area across the bottom quarter. Gentle, child-friendly, not frightening. Original designs only, no existing cartoon characters, no text, letters or numbers.` : P.kids ? `Cute cheerful cartoon illustration for a children's science video, thick rounded shapes, bright pink, yellow, purple and teal, simple background, friendly and never scary. Show exactly this: ${(s.find && s.find.need) || s.big}. Narration: ${s.say}. Scientifically correct objects and proportions. Original designs only, no existing cartoon characters, no text, letters or numbers. Main subject centred in the upper half.` : `Flat editorial illustration for a Thai entertainment news video, bold simple shapes, hot pink, yellow, deep purple and teal, clearly a drawing and not a photo. Show this idea through objects and places: ${(s.find && s.find.need) || s.big}. Context: ${s.say}. Do not depict any real or named person; if people are needed use small faceless figures. No text, letters, logos or film posters. Main subject centred in the upper half.`;
+  const P = S.plan, prompt = P.story ? `${LOOK_ART}\nCharacters (keep exactly the same look as the reference picture): ${P.cast || ''}\nScene: ${s.draw || s.say}\nVertical full-page picture-book illustration. Characters and action in the middle, simple calm area across the bottom quarter. Gentle, child-friendly, not frightening. Original designs only, no existing cartoon characters, no text, letters or numbers.` : P.kids ? `Cute cheerful cartoon illustration for a children's science video, thick rounded shapes, bright pink, yellow, purple and teal, simple background, friendly and never scary. Show exactly this: ${(s.find && s.find.need) || s.big}. Narration: ${s.say}. Scientifically correct objects and proportions. Original designs only, no existing cartoon characters, no text, letters or numbers. Vertical full-page composition, main subject in the middle, simple calm area across the bottom quarter.` : `Flat editorial illustration for a Thai entertainment news video, bold simple shapes, hot pink, yellow, deep purple and teal, clearly a drawing and not a photo. Show this idea through objects and places: ${(s.find && s.find.need) || s.big}. Context: ${s.say}. Do not depict any real or named person; if people are needed use small faceless figures. No text, letters, logos or film posters. Vertical full-page composition, main subject in the middle, simple calm area across the bottom quarter.`;
   let ref = null;
   if (P.story && P.cast) { const m = REF.get(P) || { p: makeArt(key, `${LOOK_ART}\nCharacter reference sheet on a plain cream background: every character standing side by side, full body, front view, clearly separated. ${P.cast}\nOriginal designs only, no text.`, '1536x1024') }; REF.set(P, m); try { ref = await m.p; } catch (e) { REF.delete(P); throw e; } }
-  const blob = await makeArt(key, prompt, P.story ? '1024x1536' : '1024x1024', ref); if (P !== S.plan) return;
+  const blob = await makeArt(key, prompt, '1024x1536', ref); if (P !== S.plan) return;
   const d = await decode(blob, 'img'); drop(s); s.media = { kind: 'img', ai: true, credit: 'ภาพวาดโดย AI' }; LIVE.set(s, { ...d, credit: s.media.credit }); await keep(s, blob);
 }
 const REF = new WeakMap(), LOOK_ART = 'Warm hand-painted picture-book style, soft rounded shapes, rich but gentle colours, expressive faces, cinematic light.';
@@ -1078,7 +1092,7 @@ let start = DEMO; try { const p = JSON.parse(store.get('ens_plan')); if (p && p.
 setPlan(start); S.t = 1.5; draw(); view();
 if (!start.demo && !IN_CLAUDE) (async () => { for (const s of start.scenes) if (s.media && !LIVE.has(s)) try { if (s.media.url) await loadMedia(s, s.media); else if (s.media.key) { const b = await BOX.go('readonly', o => o.get(s.media.key)); if (b) LIVE.set(s, { ...(await decode(b, s.media.kind)), credit: s.media.credit }); } } catch (e) { } if (S.plan === start) refresh(); })();
 (document.fonts ? Promise.all(['500', '700', '800'].map(w => document.fonts.load(w + ' 60px Kanit', 'ข่าว A1')).concat(document.fonts.load('700 60px Mali', 'ข่าว A1'))) : Promise.resolve()).then(() => { build(); }).catch(() => { });
-window.__app = { S, draw, LIVE };
+window.__app = { S, draw, LIVE, build };
 }
 </script>
 </body>
