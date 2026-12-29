@@ -55,6 +55,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 .news li{border-bottom:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:44px minmax(0,1fr)}
 .news input{width:24px;height:24px;margin:4px 0 0;accent-color:var(--pink)}
 .news h3{font-size:19px;font-weight:700}
+.pics{display:flex;gap:6px;margin:8px 0;align-items:center;flex-wrap:wrap}.pics img{width:58px;height:72px;object-fit:cover;object-position:50% 20%;border-radius:6px;background:var(--line)}
 .news label{cursor:pointer;display:block}
 .news p{margin:4px 0}
 .src{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
@@ -71,6 +72,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 <label class="f">น้ำเสียง<select id="tone"><option value="สนุก กระชับ เป็นกันเอง">สนุก เป็นกันเอง</option><option value="ผู้ประกาศข่าว สุภาพ น่าเชื่อถือ">ผู้ประกาศข่าว</option><option value="ตื่นเต้น เร็ว แบบคลิปสั้น">ตื่นเต้น เร็ว</option></select></label>
 </div>
 <div class="row"><button class="go" id="bAuto">ทำคลิปอัตโนมัติ</button><button id="bFind">หาข่าวมาให้เลือกเอง</button><button id="bStop" hidden>หยุดหลังขั้นนี้</button></div>
+<p id="picRow" style="margin:12px 0 0"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="onlyPic" checked style="width:22px;height:22px;flex:none;accent-color:var(--pink)"> เอาเฉพาะข่าวที่มีรูปคนในข่าว</label></p>
 <p class="mut" style="margin:10px 0 0">อัตโนมัติจะเลือกข่าวเด่น 1 เรื่อง เขียนบท ตรวจ ใส่ภาพ พากย์ และตัดต่อจนได้ไฟล์ เปิดหน้านี้ค้างไว้จนเสร็จ</p>
 <ol class="steps" id="steps" hidden></ol>
 <p class="st" id="aStat" role="status"></p>
@@ -611,18 +613,34 @@ async function run(btn, stat, msg, fn) {
   try { const m = await fn(); clearInterval(tm); $(stat).textContent = m || ''; good = true; } catch (e) { clearInterval(tm); $(stat).textContent = 'ไม่สำเร็จ: ' + (e.message || e); }
   busy(btn, false); return good;
 }
-$('bFind').onclick = () => run('bFind', 'fStat', 'กำลังค้นข่าวจากเว็บ…', async () => {
-  S.links.clear();
-  const j = await ask(`วันนี้คือ ${today()} ค้นเว็บหาข่าวบันเทิงไทยใน${$('range').value} หมวด: ${$('cat').value}${$('q').value.trim() ? ' เกี่ยวกับ: ' + $('q').value.trim() : ''}
-ค้นหลายคำค้น เลือกจากสำนักข่าวไทยที่น่าเชื่อถือหรือประกาศทางการ เลือก 6-8 ข่าวที่คนสนใจและไม่ซ้ำเรื่องกัน ตรวจวันที่เผยแพร่ให้อยู่ในช่วงเวลา ถ้ามีไม่ถึงก็ส่งเท่าที่มี เรียงจากข่าวที่เด่นและมีแหล่งข่าวยืนยันมากที่สุดก่อน${done().length ? '\nเคยทำคลิปแล้ว ห้ามเลือกซ้ำ: ' + JSON.stringify(done()) : ''}
+const askNews = skip => ask(`วันนี้คือ ${today()} ค้นเว็บหาข่าวบันเทิงไทยใน${$('range').value} หมวด: ${$('cat').value}${$('q').value.trim() ? ' เกี่ยวกับ: ' + $('q').value.trim() : ''}
+ค้นหลายคำค้น เลือกจากสำนักข่าวไทยที่น่าเชื่อถือหรือประกาศทางการ เลือก 8-10 ข่าวที่คนสนใจและไม่ซ้ำเรื่องกัน ตรวจวันที่เผยแพร่ให้อยู่ในช่วงเวลา ถ้ามีไม่ถึงก็ส่งเท่าที่มี เรียงจากข่าวที่เด่นและมีแหล่งข่าวยืนยันมากที่สุดก่อน${$('onlyPic').checked ? '\nต้องใช้รูปจาก Wikimedia จึงให้เน้นข่าวของนักแสดง นักร้อง วง หรือผู้กำกับที่มีชื่อเสียงและน่าจะมีหน้าวิกิพีเดีย เลี่ยงข่าวของเน็ตไอดอล แม่ค้าออนไลน์ หรือคนทั่วไป' : ''}${skip.length ? '\nห้ามเลือกเรื่องหรือคนเหล่านี้ซ้ำ: ' + JSON.stringify(skip) : ''}
 ${RULES}
-รูปแบบ: {"news":[{"headline":"พาดหัวสั้น","summary":"สรุป 2 ประโยค","facts":["ข้อเท็จจริงสำคัญ 3-6 ข้อ พร้อมชื่อ วันที่ ตัวเลข"],"published":"วันที่เผยแพร่ภาษาไทย","category":"หมวดสั้น ๆ","sources":[{"name":"ชื่อสำนักข่าว","url":"ลิงก์ตรงของข่าวจากผลค้นหา"}]}]}`, true);
-  S.news = (Array.isArray(j.news) ? j.news : []).filter(n => n && n.headline); renderNews(); if (!S.news.length) return 'ไม่พบข่าวในช่วงนี้ ลองขยายช่วงเวลา';
-  return `พบ ${S.news.length} ข่าว ติ๊กเลือกข่าวที่จะทำคลิป`;
+people = คน วง หรือผลงานหลักของข่าว ไม่เกิน 3 เรียงตามความสำคัญ th เป็นชื่อจริงนามสกุลหรือชื่อวงแบบเต็ม ไม่ใส่ชื่อเล่น en เป็นชื่ออังกฤษที่ใช้จริง
+รูปแบบ: {"news":[{"headline":"พาดหัวสั้น","summary":"สรุป 2 ประโยค","facts":["ข้อเท็จจริงสำคัญ 3-6 ข้อ พร้อมชื่อ วันที่ ตัวเลข"],"people":[{"th":"","en":""}],"published":"วันที่เผยแพร่ภาษาไทย","category":"หมวดสั้น ๆ","sources":[{"name":"ชื่อสำนักข่าว","url":"ลิงก์ตรงของข่าวจากผลค้นหา"}]}]}`, true).then(j => (Array.isArray(j.news) ? j.news : []).filter(n => n && n.headline));
+async function photosFor(list) { // how many tagged, reusable photos exist of the people in each story
+  const memo = {}; let k = 0, fail = 0; const one = x => memo[x] = memo[x] || named(x);
+  const work = async () => { while (k < list.length) { const n = list[k++]; n.photos = []; n.who = [];
+    for (const p of (Array.isArray(n.people) ? n.people : []).slice(0, 3)) { try { let l = p && p.th ? await one(p.th) : []; if (!l.length && p && p.en) l = await one(p.en); if (l.length) { n.who.push(p.th || p.en); n.photos.push(...l); } } catch (e) { fail++; } } } };
+  await Promise.all([work(), work(), work()]); return fail;
+}
+$('bFind').onclick = () => run('bFind', 'fStat', 'กำลังค้นข่าวและเช็กรูป…', async () => {
+  S.links.clear(); const want = $('onlyPic').checked && !IN_CLAUDE; let all = await askNews(done()), fail = 0;
+  if (!IN_CLAUDE) fail = await photosFor(all);
+  if (want && !fail && all.filter(n => n.photos.length).length < 3) { const more = await askNews([...done(), ...all.map(n => n.headline)]); fail += await photosFor(more); all = [...all, ...more]; }
+  S.all = all; S.noCheck = fail > 0; return showNews();
 });
+function showNews() {
+  const all = S.all || [], want = $('onlyPic').checked && !IN_CLAUDE, has = all.filter(n => (n.photos || []).length); S.news = want ? has : [...all].sort((a, b) => !!(b.photos || []).length - !!(a.photos || []).length); renderNews();
+  if (!all.length) return 'ไม่พบข่าวในช่วงนี้ ลองขยายช่วงเวลา'; const hid = all.length - S.news.length, busyLib = S.noCheck ? ' คลังรูปตอบไม่ครบ ลองใหม่อีกครั้งอาจเจอเพิ่ม' : '';
+  if (!S.news.length) return `พบ ${all.length} ข่าว แต่ไม่มีรูปในคลังเลย ลองขยายช่วงเวลา หรือเอาติ๊ก "เฉพาะข่าวที่มีรูป" ออก${busyLib}`;
+  return `${want ? 'พบข่าวที่มีรูป' : 'พบ'} ${S.news.length} ข่าว${hid ? ` ซ่อนไว้ ${hid} ข่าวที่ไม่มีรูป` : ''} ติ๊กเลือกข่าวที่จะทำคลิป${busyLib}`;
+}
+$('onlyPic').onchange = () => { store.set('ens_pic', $('onlyPic').checked ? '1' : '0'); if (S.all) $('fStat').textContent = showNews(); };
+function photoRow(n) { const l = n.photos || [], d = el('div', { className: 'pics' }); if (IN_CLAUDE) return ''; if (!l.length) { d.append(el('span', { className: 'mut', textContent: 'ไม่มีรูปในคลัง' })); return d; } l.slice(0, 4).forEach(m => d.append(el('img', { src: m.small, alt: m.tag, loading: 'lazy' }))); d.append(el('span', { className: 'mut', textContent: `มีรูป ${l.length}${l.length >= 8 ? '+' : ''} (${n.who.join(', ')})` })); return d; }
 function links(list) { const d = el('div', { className: 'src' }); (list || []).forEach(s => { if (!s) return; if (!/^https?:\/\//.test(s.url || '')) { d.append(el('span', { textContent: s.name || '' })); return; } const a = el('a', { href: s.url, target: '_blank', rel: 'noopener', textContent: s.name || s.url }); d.append(a); if (S.links.size && !S.links.has(norm(s.url))) d.append(el('span', { className: 'mut', textContent: '(ลิงก์นี้ไม่อยู่ในผลค้น เปิดเช็กก่อน)' })); }); return d; }
 function renderNews() {
-  const u = $('news'); u.replaceChildren(...S.news.map((n, i) => { const id = 'n' + i; return el('li', {}, el('input', { type: 'checkbox', id, checked: i === 0 }), el('div', {}, el('label', { htmlFor: id }, el('h3', { textContent: n.headline }), el('p', { textContent: n.summary || '' }), el('p', { className: 'mut' }, el('span', { className: 'tag', textContent: n.category || 'บันเทิง' }), n.published || '')), links(n.sources))); }));
+  const u = $('news'); u.replaceChildren(...S.news.map((n, i) => { const id = 'n' + i; return el('li', {}, el('input', { type: 'checkbox', id, checked: i === 0 }), el('div', {}, el('label', { htmlFor: id }, el('h3', { textContent: n.headline }), el('p', { textContent: n.summary || '' }), el('p', { className: 'mut' }, el('span', { className: 'tag', textContent: n.category || 'บันเทิง' }), n.published || '')), photoRow(n), links(n.sources))); }));
   u.hidden = $('writeBox').hidden = !S.news.length;
 }
 const planShape = `{"title":"ชื่อคลิป","caption":"แคปชั่นโพสต์ 2-3 บรรทัด","hashtags":["#..."],"scenes":[{"type":"headline|number|list|ask","say":"บทพากย์ของฉากนี้","big":"ข้อความใหญ่บนจอ ไม่เกิน 32 ตัวอักษร","sub":"ข้อความรอง ไม่เกิน 45 ตัวอักษร","value":"ตัวเลขพร้อมหน่วย เฉพาะ type number","items":["ข้อสั้น ๆ ไม่เกิน 26 ตัวอักษร 2-4 ข้อ เฉพาะ type list"],"icon":"${Object.keys(ICONS).join('|')}","source":"ชื่อสำนักข่าวของฉากนี้"}]}`;
@@ -631,7 +649,7 @@ $('bWrite').onclick = () => {
   return run('bWrite', 'wStat', 'กำลังอ่านข่าวและเขียนบท…', async () => {
     const sec = +$('len').value, ch = Math.round(sec * 12.3);
     const j = await ask(`วันนี้คือ ${today()} เขียนบทคลิปข่าวบันเทิงแนวตั้งภาษาไทยจากข่าวเหล่านี้ ค้นเว็บเพื่อยืนยันรายละเอียดก่อนเขียน
-ข่าว: ${JSON.stringify(pick)}
+ข่าว: ${JSON.stringify(pick.map(({ photos, who, ...n }) => n))}
 ความยาวรวมของ say ทุกฉาก ${Math.round(ch * .88)}-${ch} ตัวอักษร (ประมาณ ${sec} วินาที) แบ่งเป็น ${Math.max(4, Math.round(sec / 8))} ฉากโดยประมาณ น้ำเสียง: ${$('tone').value}
 ฉากแรกเป็นฮุกจากข้อเท็จจริงจริงของข่าว ห้ามพาดหัวเกินจริง ฉากสุดท้ายเป็นคำถามชวนคอมเมนต์ (type ask) ในบทพากย์ต้องเอ่ยชื่อสำนักข่าวที่เป็นที่มาอย่างน้อย 1 ครั้ง
 เว้นวรรคใน say ทุกช่วง 20-30 ตัวอักษรให้อ่านและตัดซับง่าย ไม่มีอีโมจิ สลับ type และ icon ให้หลากหลาย ใช้ number เมื่อมีตัวเลขจริงในข่าวเท่านั้น
@@ -639,7 +657,7 @@ ${RULES}
 รูปแบบ: ${planShape}`, true);
     if (!Array.isArray(j.scenes) || !j.scenes.length) throw new Error('บทที่ได้ไม่มีฉาก ลองอีกครั้ง');
     const src = []; pick.forEach(n => (n.sources || []).forEach(s => { if (s && !src.some(x => x.url === s.url)) src.push(s); }));
-    setPlan({ ...j, scenes: j.scenes.map(clean).filter(s => s.say), sources: src, facts: pick, date: new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) });
+    setPlan({ ...j, scenes: j.scenes.map(clean).filter(s => s.say), sources: src, facts: pick.map(({ photos, who, ...n }) => n), date: new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) });
     $('h-sc').scrollIntoView({ behavior: 'smooth' });
     $('wStat').textContent = 'เขียนบทแล้ว กำลังตรวจข้อเท็จจริง…'; try { await check(); } catch (e) { $('cStat').textContent = 'ตรวจข้อเท็จจริงไม่สำเร็จ: ' + e.message + ' กดตรวจอีกรอบก่อนอนุมัติ'; } $('wStat').textContent = 'กำลังหารูปและคลิป…'; await $('bMedia').onclick(); return 'บทและภาพพร้อมให้ตรวจแล้ว';
   });
@@ -907,8 +925,8 @@ $('bAuto').onclick = async () => {
   S.auto = true; S.halt = false; ctx(); const off = ['bAuto', 'bFind', 'bWrite', 'bCheck', 'bMake', 'bMedia', 'bAdd']; busy('bAuto', true); $('bStop').hidden = false;
   try { lock = await navigator.wakeLock.request('screen'); } catch (e) { }
   try {
-    step(0); say('กำลังหาข่าวเด่น'); if (!await $('bFind').onclick()) throw new Error($('fStat').textContent); if (!S.news.length) throw new Error('ไม่พบข่าวในช่วงนี้ ลองขยายช่วงเวลา');
-    const real = n => (n.sources || []).filter(x => x && S.links.has(norm(x.url))).length, best = S.news.map((n, i) => ({ i, k: Math.min(2, real(n)) })).filter(x => x.k).sort((a, b) => b.k - a.k || a.i - b.i)[0];
+    step(0); say('กำลังหาข่าวเด่น'); if (!await $('bFind').onclick()) throw new Error($('fStat').textContent); if (!S.news.length) throw new Error($('fStat').textContent);
+    const real = n => (n.sources || []).filter(x => x && S.links.has(norm(x.url))).length, best = S.news.map((n, i) => ({ i, k: Math.min(2, real(n)), p: Math.min(4, (n.photos || []).length) })).filter(x => x.k).sort((a, b) => b.k - a.k || b.p - a.p || a.i - b.i)[0];
     if (!best) throw new Error('ลิงก์ข่าวที่ได้ยืนยันไม่ได้ เลือกข่าวเองจากรายการด้านล่าง');
     S.news.forEach((_, i) => $('n' + i).checked = i === best.i); const head = S.news[best.i].headline;
     step(1); say('ทำข่าว: ' + head); if (!await $('bWrite').onclick()) throw new Error($('wStat').textContent);
@@ -935,6 +953,7 @@ const modeText = () => { $('mode').textContent = IN_CLAUDE ? 'ใช้ Claude �
 $('eng').onchange = () => { store.set('ens_eng', $('eng').value); modeText(); keyState(); }; modeText();
 if (IN_CLAUDE) document.querySelectorAll('#api input,#api select,#api button').forEach(e => e.disabled = true);
 keyState();
+if (IN_CLAUDE) $('picRow').hidden = true; else $('onlyPic').checked = store.get('ens_pic') !== '0';
 $('aiArt').checked = store.get('ens_art') === '1'; $('aiArt').onchange = () => store.set('ens_art', $('aiArt').checked ? '1' : '0');
 if (store.get('ens_chan')) $('chan').value = store.get('ens_chan');
 if (IN_CLAUDE) { $('bMake').textContent = 'อนุมัติบท แล้วทำคลิป'; $('vNote').textContent = 'บน claude.ai หน้าเว็บเรียก ElevenLabs ไม่ได้ ให้คัดลอกบทไปทำเสียงที่ ElevenLabs แล้วกด "ใส่ไฟล์เสียงเอง"'; const b = el('button', { type: 'button', textContent: 'คัดลอกบทพากย์' }); b.onclick = async () => { try { await navigator.clipboard.writeText(S.plan.scenes.map(s => s.say).join('\n')); b.textContent = 'คัดลอกแล้ว'; } catch (e) { b.textContent = 'คัดลอกไม่ได้'; } setTimeout(() => b.textContent = 'คัดลอกบทพากย์', 1500); }; $('vNote').after(b); }
