@@ -101,6 +101,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 <div id="scenes"></div>
 <div class="row"><button id="bCheck">ให้ AI ตรวจข้อเท็จจริงอีกรอบ</button><button id="bAdd">เพิ่มฉาก</button></div>
 <div class="row" style="margin-top:14px"><button class="go" id="bMedia">ให้ AI หารูปและคลิปใส่ทุกฉาก</button></div>
+<div class="row" style="margin-top:10px"><button id="bArt" hidden>ให้ GPT วาดฉากที่เหลือ</button></div>
 <p class="row" style="margin:10px 0 0"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="aiArt" style="width:22px;height:22px;flex:none;accent-color:var(--pink)"> ฉากที่ไม่มีภาพตรง ให้ GPT วาดภาพประกอบ (เสียค่า OpenAI เพิ่ม)</label></p>
 <p class="st" id="mStat" role="status"></p>
 <p class="mut">รูปคนและสถานที่จาก <a href="https://commons.wikimedia.org" target="_blank" rel="noopener" style="color:inherit">Wikimedia Commons</a> คลิปประกอบจาก <a href="https://pixabay.com" target="_blank" rel="noopener" style="color:inherit">Pixabay</a> และ <a href="https://www.pexels.com" target="_blank" rel="noopener" style="color:inherit">Pexels</a> ตรวจว่ารูปตรงคนก่อนอนุมัติ</p>
@@ -543,7 +544,13 @@ const PING = {
   async kPx(k) { await jget('https://api.pexels.com/v1/search?query=stage&per_page=1', { Authorization: k }); return 'เชื่อมต่อได้'; }
 };
 function fill(id, a) { $(id).replaceChildren(...a.map(value => el('option', { value }))); }
+function sortKeys() { // Pixabay keys look like 12345678-abc…, Pexels keys never have a dash
+  const v = $('kPx').value.trim(); if (!LOOK.kPb[0].test(v)) return false;
+  if (!LOOK.kPb[0].test($('kPb').value.trim())) { $('kPb').value = v; store.set('dcs_kPb', v); }
+  $('kPx').value = ''; try { localStorage.removeItem('dcs_kPx'); } catch (e) { } delete TESTED.kPx; keyState(); return true;
+}
 async function testKey(k) {
+  if (k === 'kPx' && sortKeys()) { $('r-kPx').textContent = 'นี่เป็น key ของ Pixabay ย้ายไปช่อง Pixabay ให้แล้ว'; $('c-kPb').scrollIntoView({ behavior: 'smooth', block: 'center' }); return testKey('kPb'); }
   const v = $(k).value.trim(), out = t => $('r-' + k).textContent = t; $(k).value = v; store.set('dcs_' + k, v); delete TESTED[k];
   if (!v) { out('วาง key ก่อน'); keyState(); return; } if (!LOOK[k][0].test(v)) { TESTED[k] = { v, ok: false }; out(LOOK[k][1]); keyState(); return; }
   out('กำลังทดสอบ…'); const b = document.querySelector(`[data-test=${k}]`); b.disabled = true;
@@ -683,6 +690,7 @@ function renderScenes() {
     if (s.issue) { const b = el('p', { className: 'bad', textContent: s.issue.problem + ' ' }); if (s.issue.fix) { const f = el('button', { type: 'button', textContent: 'ใช้บทที่แก้แล้ว' }); f.onclick = () => { applyFix(s); renderScenes(); dirty(true); }; b.append(el('br'), 'แก้เป็น: ' + s.issue.fix, el('br'), f); } d.append(b); }
     return d;
   }), P.demo ? '' : links(P.sources));
+  { const n = P.demo || IN_CLAUDE || !$('kOai').value.trim() ? 0 : P.scenes.filter(s => !LIVE.has(s)).length; $('bArt').hidden = !n; $('bArt').textContent = `ให้ GPT วาด ${n} ฉากที่ยังไม่มีภาพ`; }
 }
 $('bAdd').onclick = () => { S.plan.scenes.push(clean({ say: 'พิมพ์บทพากย์ของฉากใหม่', big: 'ข้อความใหม่' })); renderScenes(); dirty(true); };
 
@@ -749,10 +757,11 @@ main = คน วง หรือผลงานหลักของข่า�
 names = ชื่อเฉพาะที่ฉากนั้นพูดถึงโดยตรง (คน วง ผลงาน สถานที่ งาน ช่อง) ถ้าฉากพูดว่า "เธอ" หรือ "ทั้งคู่" ให้ใส่ชื่อคนนั้น ไม่เกิน 2 ถ้าไม่มีให้เป็น []
 ทุกชื่อให้ th เป็นชื่อจริงนามสกุลภาษาไทยแบบเต็ม ไม่ใส่ชื่อเล่น และ en เป็นชื่ออังกฤษที่สะกดตามที่ใช้จริง
 need = สิ่งที่ต้องเห็นในภาพของฉากนี้ เขียนให้เจาะจง
-stock = คำค้นคลิปประกอบภาษาอังกฤษ 2-3 คำ ของสิ่งที่จับต้องได้ในฉากนี้ เช่น "wedding rings", "cinema screen" ถ้าฉากพูดถึงตัวบุคคลล้วน ๆ หรือไม่มีสิ่งของที่ตรงจริง ให้เป็น "" ห้ามใส่คำกว้าง ๆ เพื่อให้มีภาพ ฉากที่พูดถึงข้อพิพาทหรือคดีห้ามใช้คำที่จะได้ภาพหน้าคน
-รูปแบบ: {"main":[{"th":"","en":""}],"scenes":[{"scene":1,"names":[{"th":"","en":""}],"need":"","stock":""}]}`, false);
-  const arr = x => (Array.isArray(x) ? x : []).filter(n => n && (n.th || n.en)), main = arr(q.main).slice(0, 3), Q = P.scenes.map((_, i) => { const x = (q.scenes || []).find(y => +y.scene === i + 1) || {}; return { names: arr(x.names).slice(0, 2), need: String(x.need || ''), stock: String(x.stock || '').trim() }; });
-  P.scenes.forEach((s, i) => { const n = Q[i].names[0] || main[0] || {}; s.find = { person: String(n.en || n.th || ''), stock: Q[i].stock, need: Q[i].need }; });
+stock = คำค้นคลิปประกอบภาษาอังกฤษ 3 คำค้น คำค้นละ 1-3 คำ ต้องมีทุกฉาก เพราะคนในข่าวอาจไม่มีรูปในคลัง เรียงจากเจาะจงไปกว้าง เป็นสิ่งของ การกระทำ หรือสถานที่ที่บทของฉากหรือข่าวพูดถึงจริงและคลังภาพน่าจะมี เช่น ข่าวไลฟ์ขายของ: ["live streaming phone", "packing parcels", "online shopping"] ข่าวแต่งงาน: ["wedding rings", "wedding flowers", "wedding venue"] ห้ามใช้คำนามธรรมหรือกราฟธุรกิจ ฉากที่พูดถึงข้อพิพาทหรือคดีห้ามใช้คำที่จะได้ภาพหน้าคน
+รูปแบบ: {"main":[{"th":"","en":""}],"scenes":[{"scene":1,"names":[{"th":"","en":""}],"need":"","stock":["","",""]}]}`, false);
+  sortKeys();
+  const arr = x => (Array.isArray(x) ? x : []).filter(n => n && (n.th || n.en)), main = arr(q.main).slice(0, 3), Q = P.scenes.map((_, i) => { const x = (q.scenes || []).find(y => +y.scene === i + 1) || {}; return { names: arr(x.names).slice(0, 2), need: String(x.need || ''), stock: (Array.isArray(x.stock) ? x.stock : [x.stock]).map(y => String(y || '').trim()).filter(Boolean).slice(0, 3) }; });
+  P.scenes.forEach((s, i) => { const n = Q[i].names[0] || main[0] || {}; s.find = { person: String(n.en || n.th || ''), stock: Q[i].stock[0] || '', need: Q[i].need }; });
   if (IN_CLAUDE) { refresh(); return 'หน้า claude.ai ดึงไฟล์จากคลังภาพไม่ได้ AI เตรียมลิงก์ค้นไว้ให้ในแต่ละฉากแล้ว โหลดไฟล์ที่ชอบแล้วกด "ใส่เอง"'; }
   const memo = {}, get = (f, x) => { x = String(x || '').trim(); if (!x) return Promise.resolve([]); const k = f.name + x; return memo[k] = memo[k] || f(x).catch(e => { warn = /key/.test(e.message) ? e.message : warn || 'บางคลังภาพตอบไม่สำเร็จ'; return []; }); };
   let warn = ''; const uniq = l => { const had = new Set(); return l.filter(x => !had.has(x.page || x.url) && had.add(x.page || x.url)); };
@@ -760,10 +769,11 @@ stock = คำค้นคลิปประกอบภาษาอังกฤ
   for (let i = 0; i < Q.length; i++) {
     say(`กำลังหาภาพที่ตรงกับข่าว ฉาก ${i + 1}/${Q.length}`);
     const own = []; for (const n of Q[i].names) own.push(...(await who(n)).slice(0, 6)); if (!own.length) for (const n of main) own.push(...(await who(n)).slice(0, 4));
-    const st = Q[i].stock ? [...(await get(pixabay, Q[i].stock)).slice(0, 5), ...(await get(pexels, Q[i].stock)).slice(0, 4)] : [];
-    Q[i].l = uniq([...own.slice(0, 9), ...st]).slice(0, 14);
+    const st = []; for (const k of Q[i].stock) { if (st.length >= 9) break; let l = [...(await get(pixabay, k)).slice(0, 4), ...(await get(pexels, k)).slice(0, 3)]; if (!l.length) l = (await get(commons, k)).slice(0, 3); st.push(...l); }
+    Q[i].l = uniq([...own.slice(0, 9), ...st]).slice(0, 16);
   }
-  if (P !== S.plan) return ''; const used = new Map(); let ok = 0, drew = 0;
+  const noFace = main.concat(...Q.map(x => x.names)).filter((n, i, l) => l.findIndex(m => (m.th || m.en) === (n.th || n.en)) === i); const miss = []; for (const n of noFace) if (!(await who(n)).length) miss.push(n.th || n.en);
+  if (P !== S.plan) return ''; const used = new Map(); let ok = 0, drew = 0, lost = 0;
   for (let i = 0; i < Q.length; i++) {
     if (P !== S.plan) return ''; const s = P.scenes[i]; if (s.media && s.media.own && LIVE.has(s)) { ok++; continue; }
     say(`AI กำลังดูภาพและเลือกให้ฉาก ${i + 1}/${Q.length}`); drop(s); delete s.media; s.cands = [];
@@ -779,17 +789,21 @@ stock = คำค้นคลิปประกอบภาษาอังกฤ
 วิธีให้คะแนน 0-10
 - ดูว่าเป็นใครจาก shows, title และ desc เท่านั้น ห้ามเดาจากใบหน้า ถ้าข้อมูลบอกว่าเป็นคนอื่น คนชื่อซ้ำ หรือไม่บอกว่าเป็นใคร ให้ 0
 - ภาพคนในข่าวที่ระบุชื่อตรงได้ 8-10 ภาพใหม่กว่า ชัดกว่า เห็นหน้าชัดกว่าได้มากกว่า
-- ภาพสต็อก (pixabay, pexels) ให้ 7 ขึ้นไปเฉพาะเมื่อสิ่งที่เห็นในภาพตรงกับสิ่งที่บทพูดถึงจริง แค่อารมณ์ใกล้เคียงหรือเป็นบันเทิงทั่วไปให้ไม่เกิน 4 ถ้าคนดูจะเข้าใจผิดว่าเป็นคนหรือเหตุการณ์จริงในข่าวให้ 0
+- ภาพสต็อก (pixabay, pexels หรือ commons ที่ไม่มี shows) เป็นภาพประกอบ ให้ 7-9 เมื่อเห็นสิ่งของ การกระทำ หรือสถานที่ที่บทของฉากหรือข่าวนี้พูดถึง ให้ 6 เมื่อเป็นเรื่องเดียวกับข่าวแต่ไม่ตรงประโยคนี้ ภาพที่ไม่เกี่ยวกับข่าวนี้ให้ไม่เกิน 3 ถ้าคนดูจะเข้าใจผิดว่าเป็นคนหรือเหตุการณ์จริงในข่าวให้ 0
 - used_before มากกว่า 0 ให้ลดคะแนนลง 1
 รูปแบบ: {"ranked":[{"id":0,"score":0}]}`, false, pics);
-      rank = (Array.isArray(j.ranked) ? j.ranked : []).filter(x => x && +x.score >= 7 && Q[i].l[x.id]).sort((a, b) => b.score - a.score);
+      rank = (Array.isArray(j.ranked) ? j.ranked : []).filter(x => x && +x.score >= 6 && Q[i].l[x.id]).sort((a, b) => b.score - a.score);
     }
     s.cands = [...new Set(rank.map(x => +x.id))].slice(0, 6).map(id => Q[i].l[id]);
     if (s.cands.length && await useNext(s, 0)) { ok++; used.set(s.media.url, (used.get(s.media.url) || 0) + 1); }
-    else if ($('aiArt').checked) { say(`GPT กำลังวาดภาพประกอบ ฉาก ${i + 1}/${Q.length}`); try { await artFor(s); drew++; } catch (e) { warn = 'วาดภาพไม่สำเร็จ: ' + e.message; } }
+    else { if (s.cands.length) lost++; if ($('aiArt').checked) { say(`GPT กำลังวาดภาพประกอบ ฉาก ${i + 1}/${Q.length}`); try { await artFor(s); drew++; } catch (e) { warn = 'วาดภาพไม่สำเร็จ: ' + e.message; } } }
     renderScenes(); draw();
   }
-  refresh(); const left = Q.length - ok - drew; return `ภาพที่ตรงเนื้อข่าว ${ok} จาก ${Q.length} ฉาก${drew ? ` วาดเพิ่ม ${drew} ฉาก` : ''}${left ? ` อีก ${left} ฉากไม่มีภาพที่ตรงพอ จึงใช้กราฟิก` : ''}${warn ? ' (' + warn + ')' : ''}`;
+  refresh(); const left = Q.length - ok - drew, tips = [];
+  if (miss.length) tips.push('ไม่มีรูปในคลังฟรีของ: ' + miss.slice(0, 3).join(', '));
+  if (lost) tips.push(`เลือกภาพได้แต่โหลดไฟล์ไม่ได้ ${lost} ฉาก`);
+  if (!$('kPb').value.trim() && !$('kPx').value.trim()) tips.push('ใส่ Pixabay key จะมีคลิปให้เลือกมากขึ้น'); if (warn) tips.push(warn);
+  return `ใส่ภาพแล้ว ${ok + drew} จาก ${Q.length} ฉาก${drew ? ` (GPT วาด ${drew})` : ''}${tips.length ? ' · ' + tips.join(' · ') : ''}`;
 }
 async function thumb(m) { // small copy for the AI to look at
   try { const c = new AbortController(), to = setTimeout(() => c.abort(), 12000); let b; try { const x = await fetch(m.small || m.url, { signal: c.signal }); if (!x.ok) return null; b = await createImageBitmap(await x.blob()); } finally { clearTimeout(to); } const k = Math.min(1, 384 / Math.max(b.width, b.height)), v = document.createElement('canvas'); v.width = Math.round(b.width * k); v.height = Math.round(b.height * k); const x = v.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, v.width, v.height); x.drawImage(b, 0, 0, v.width, v.height); b.close && b.close(); return v.toDataURL('image/jpeg', .75); } catch (e) { return null; }
@@ -803,6 +817,12 @@ async function artFor(s) { // drawn, never photo-like, never a likeness of someo
   const j = await x.json(), b = atob(j.data[0].b64_json), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
   const d = await decode(new Blob([u], { type: 'image/png' }), 'img'); drop(s); s.media = { kind: 'img', ai: true, credit: 'ภาพวาดประกอบโดย AI' }; LIVE.set(s, { ...d, credit: s.media.credit });
 }
+const empty = () => S.plan.scenes.filter(s => !LIVE.has(s));
+$('bArt').onclick = async () => {
+  if (S.busy) return; stop(); const l = empty(), off = ['bArt', 'bMedia', 'bMake']; off.forEach(b => busy(b, true)); let n = 0, err = '';
+  for (const s of l) { $('mStat').textContent = `GPT กำลังวาด ${n + 1}/${l.length}`; try { await artFor(s); n++; renderScenes(); draw(); } catch (e) { err = e.message; break; } }
+  off.forEach(b => busy(b, false)); refresh(); $('mStat').textContent = `วาดแล้ว ${n} จาก ${l.length} ฉาก${err ? ' · หยุดเพราะ: ' + err : ''}`;
+};
 $('bMedia').onclick = async () => { if (S.busy) return; stop(); busy('bMedia', true); busy('bMake', true); try { $('mStat').textContent = await findMedia(t => $('mStat').textContent = t); } catch (e) { $('mStat').textContent = 'ไม่สำเร็จ: ' + (e.message || e); } busy('bMedia', false); busy('bMake', false); };
 async function ownFile(s, f) { const kind = /^video/.test(f.type) || /\.(mov|mp4|m4v|webm)$/i.test(f.name) ? 'vid' : 'img', d = await decode(f, kind); drop(s); s.media = { kind, own: true, credit: 'ภาพ: ' + ($('chan').value.trim() || 'ของช่อง') }; LIVE.set(s, { ...d, credit: s.media.credit }); }
 $('one').onchange = async e => { const f = e.target.files[0], s = S.oneFor; if (f && s) try { stop(); await ownFile(s, f); refresh(); $('mStat').textContent = 'ใส่ไฟล์แล้ว'; } catch (x) { $('mStat').textContent = 'เปิดไฟล์นี้ไม่ได้ ลอง JPG, PNG หรือ MP4'; } e.target.value = ''; };
@@ -909,6 +929,7 @@ $('bAuto').onclick = async () => {
 
 /* ---------- start ---------- */
 ['kOai', 'kAnt', 'kEl', 'kPb', 'kPx', 'mGpt', 'mAnt', 'vEl', 'mEl'].forEach(id => { const v = IN_CLAUDE ? '' : store.get('dcs_' + id); if (v) $(id).value = v; $(id).addEventListener('change', () => { store.set('dcs_' + id, $(id).value.trim()); keyState(); }); });
+if (!IN_CLAUDE) sortKeys();
 $('eng').value = store.get('ens_eng') || (!$('kOai').value && $('kAnt').value ? 'claude' : 'gpt');
 const modeText = () => { $('mode').textContent = IN_CLAUDE ? 'ใช้ Claude ในหน้านี้' : $('eng').value === 'claude' ? 'ใช้ Claude ผ่าน API' : 'ใช้ GPT ผ่าน API'; };
 $('eng').onchange = () => { store.set('ens_eng', $('eng').value); modeText(); keyState(); }; modeText();
