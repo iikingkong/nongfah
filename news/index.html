@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>โต๊ะข่าวบันเทิง AI</title>
-<meta name="claude:search" content="A Thai entertainment-news clip maker. AI searches the web for today's Thai showbiz stories, the person picks some, AI writes and fact-checks a short script, a voice-over is added, and the page edits a vertical 9:16 news-graphics video with captions to save as MP4. Hot pink, yellow and purple studio look. Similar to an automatic news video or Shorts generator.">
+<title>คลิปสนุก AI</title>
+<meta name="claude:search" content="A Thai short-video maker for fun kids clips: home science experiments, animals, space, did-you-know facts and quizzes, plus an entertainment-news mode. AI suggests topics, writes and checks the script, finds matching pictures and footage, adds a voice-over and edits a vertical 9:16 video with captions to save as MP4. Bright pink, yellow, purple and teal cartoon look. Similar to an automatic Shorts or TikTok generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700;800&family=Anuphan:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700;800&family=Mali:wght@500;600;700&family=Anuphan:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1d0a2b);--ink:light-dark(#1c0f1f,#fdf3f7);--mut:light-dark(#66566b,#c5b2cd);--line:light-dark(#dccfe0,#51336a);--soft:light-dark(#fff1c2,#38194f);--pink:#e30b4b;--yel:#ffd91f;--dk:#1c0f1f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -43,7 +43,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 @media(max-width:600px){header svg{width:30%}header p{max-width:15em}}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 </style>
-<header><svg viewBox="0 0 400 140" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M400 0 120 0 300 140 400 140Z" fill="#ff4d7d"/><path d="M400 0 260 0 360 140 400 140Z" fill="#ffd91f"/></svg><div class="in"><div><h1>โต๊ะข่าวบันเทิง AI</h1><p>หาข่าว เขียนบท พากย์เสียง ตัดต่อเป็นคลิปแนวตั้ง</p></div><nav class="row" aria-label="หน้า"><span id="mode">กำลังเช็ก AI…</span><a id="goApi" href="#api">ตั้งค่า API</a></nav></div></header>
+<header><svg viewBox="0 0 400 140" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M400 0 120 0 300 140 400 140Z" fill="#ff4d7d"/><path d="M400 0 260 0 360 140 400 140Z" fill="#ffd91f"/></svg><div class="in"><div><h1>คลิปสนุก AI</h1><p>คิดเรื่อง เขียนบท พากย์เสียง ตัดต่อเป็นคลิปแนวตั้ง</p></div><nav class="row" aria-label="หน้า"><span id="mode">กำลังเช็ก AI…</span><a id="goApi" href="#api">ตั้งค่า API</a></nav></div></header>
 <main id="work">
 <div class="left">
 <style>
@@ -63,23 +63,25 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 .tag{font-size:14px;font-weight:600;background:var(--soft);padding:1px 8px;border-radius:5px;margin-right:6px}
 </style>
 <section aria-labelledby="h-find">
-<h2 id="h-find">เลือกข่าว</h2>
+<h2 id="h-find">เลือกเรื่อง</h2>
+<style>.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;border:0;padding:0;margin:14px 0 0}.modes label{position:relative;border-radius:10px;padding:10px 8px 8px;text-align:center;font-weight:700;font-size:15px;line-height:1.3;cursor:pointer;background:var(--c);color:var(--t);border:3px solid transparent}.modes input{position:absolute;opacity:0;inset:0}.modes canvas{display:block;width:52px;height:52px;margin:0 auto 4px}.modes label:has(:checked){border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}.modes label:has(:focus-visible){outline:3px solid light-dark(#7a35b5,#ffd91f);outline-offset:2px}</style>
+<fieldset class="modes" id="modes" aria-label="แนวคลิป"></fieldset>
 <div class="grid">
-<label class="f">เรื่องที่อยากได้ (เว้นว่างได้)<input id="q" placeholder="เช่น ละครใหม่ คอนเสิร์ต" autocomplete="off"></label>
-<label class="f">ช่วงเวลา<select id="range"><option value="24 ชั่วโมงล่าสุด">24 ชั่วโมง</option><option value="3 วันล่าสุด" selected>3 วัน</option><option value="7 วันล่าสุด">7 วัน</option></select></label>
-<label class="f">หมวด<select id="cat"><option>ทุกหมวดบันเทิงไทย</option><option>ละครและซีรีส์</option><option>ภาพยนตร์</option><option>เพลงและคอนเสิร์ต</option><option>ดาราและคนดัง</option><option>งานประกาศรางวัลและอีเวนต์</option></select></label>
+<label class="f"><span>เรื่องที่อยากได้ (เว้นว่างได้)</span><input id="q" placeholder="เช่น ละครใหม่ คอนเสิร์ต" autocomplete="off"></label>
+<label class="f" data-news>ช่วงเวลา<select id="range"><option value="24 ชั่วโมงล่าสุด">24 ชั่วโมง</option><option value="3 วันล่าสุด" selected>3 วัน</option><option value="7 วันล่าสุด">7 วัน</option></select></label>
+<label class="f" data-news>หมวด<select id="cat"><option>ทุกหมวดบันเทิงไทย</option><option>ละครและซีรีส์</option><option>ภาพยนตร์</option><option>เพลงและคอนเสิร์ต</option><option>ดาราและคนดัง</option><option>งานประกาศรางวัลและอีเวนต์</option></select></label>
 <label class="f">ความยาวคลิป<select id="len"><option value="30">30 วินาที</option><option value="60" selected>1 นาที</option><option value="90">1 นาทีครึ่ง</option><option value="165">2:45 นาที</option></select></label>
-<label class="f">น้ำเสียง<select id="tone"><option value="สนุก กระชับ เป็นกันเอง">สนุก เป็นกันเอง</option><option value="ผู้ประกาศข่าว สุภาพ น่าเชื่อถือ">ผู้ประกาศข่าว</option><option value="ตื่นเต้น เร็ว แบบคลิปสั้น">ตื่นเต้น เร็ว</option></select></label>
+<label class="f">น้ำเสียง<select id="tone"><option value="พี่ใจดีเล่าให้เด็กประถมฟัง ร่าเริง ชวนตื่นเต้น คำง่าย">เล่าให้เด็กฟัง</option><option value="สนุก กระชับ เป็นกันเอง">สนุก เป็นกันเอง</option><option value="ผู้ประกาศข่าว สุภาพ น่าเชื่อถือ">ผู้ประกาศข่าว</option><option value="ตื่นเต้น เร็ว แบบคลิปสั้น">ตื่นเต้น เร็ว</option></select></label>
 </div>
-<div class="row"><button class="go" id="bAuto">ทำคลิปอัตโนมัติ</button><button id="bFind">หาข่าวมาให้เลือกเอง</button><button id="bStop" hidden>หยุดหลังขั้นนี้</button></div>
+<div class="row"><button class="go" id="bAuto">ทำคลิปอัตโนมัติ</button><button id="bFind">หาเรื่องมาให้เลือกเอง</button><button id="bStop" hidden>หยุดหลังขั้นนี้</button></div>
 <p id="picRow" style="margin:12px 0 0"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="onlyPic" checked style="width:22px;height:22px;flex:none;accent-color:var(--pink)"> เอาเฉพาะข่าวที่มีรูปคนในข่าว</label></p>
-<p class="mut" style="margin:10px 0 0">อัตโนมัติจะเลือกข่าวเด่น 1 เรื่อง เขียนบท ตรวจ ใส่ภาพ พากย์ และตัดต่อจนได้ไฟล์ เปิดหน้านี้ค้างไว้จนเสร็จ</p>
+<p class="mut" style="margin:10px 0 0">อัตโนมัติจะเลือก 1 เรื่อง เขียนบท ตรวจ ใส่ภาพ พากย์ และตัดต่อจนได้ไฟล์ เปิดหน้านี้ค้างไว้จนเสร็จ</p>
 <ol class="steps" id="steps" hidden></ol>
 <p class="st" id="aStat" role="status"></p>
 <p class="st" id="fStat" role="status"></p>
 <ul class="news" id="news" hidden></ul>
 <div id="writeBox" hidden style="margin-top:14px">
-<button class="go" id="bWrite">เขียนบทจากข่าวที่เลือก</button>
+<button class="go" id="bWrite">เขียนบทจากเรื่องที่เลือก</button>
 <p class="st" id="wStat" role="status"></p>
 </div>
 </section>
@@ -98,7 +100,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 </style>
 <section aria-labelledby="h-sc">
 <h2 id="h-sc">ตรวจบท</h2>
-<p class="sum" id="demoNote">บทด้านล่างเป็นข่าวสมมติไว้ดูตัวอย่างหน้าตาคลิป หาข่าวจริงแล้วบทใหม่จะมาแทน</p>
+<p class="sum" id="demoNote">บทด้านล่างเป็นตัวอย่างไว้ดูหน้าตาคลิป เลือกเรื่องแล้วบทใหม่จะมาแทน</p>
 <p class="st" id="cStat" role="status"></p>
 <div id="scenes"></div>
 <div class="row"><button id="bCheck">ให้ AI ตรวจข้อเท็จจริงอีกรอบ</button><button id="bAdd">เพิ่มฉาก</button></div>
@@ -112,7 +114,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 <section aria-labelledby="h-v">
 <h2 id="h-v">เสียงพากย์และตัดต่อ</h2>
 <div class="grid">
-<label class="f">ชื่อช่องบนคลิป<input id="chan" value="ข่าวบันเทิง" maxlength="22"></label>
+<label class="f">ชื่อช่องบนคลิป<input id="chan" value="คลิปสนุก" maxlength="22"></label>
 </div>
 <p class="row"><label class="row"><input type="checkbox" id="music" checked style="width:22px;height:22px;accent-color:var(--pink)"> ดนตรีคลอเบา ๆ</label></p>
 <p class="mut" id="vNote"></p>
@@ -189,8 +191,25 @@ const back = k => { k = clamp(k); return 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Ma
 const fmt = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
 const el = (t, p = {}, ...ch) => { const e = Object.assign(document.createElement(t), p); e.append(...ch); return e; };
 const IN_CLAUDE = !!(window.claude && window.claude.use);
-const S = { news: [], links: new Set(), plan: null, voice: null, buf: null, align: null, caps: [], tl: [], dur: 1, t: 0, playing: false, mode: 'still', filename: 'entertainment_news.mp4' };
+const S = { news: [], links: new Set(), plan: null, voice: null, buf: null, align: null, caps: [], tl: [], dur: 1, t: 0, playing: false, mode: 'still', filename: 'fun_clip.mp4' };
 const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
+
+/* ---------- kinds of clip ---------- */
+const MODES = {
+  exp: { name: 'ทดลองสนุก', icon: 'flask', c: 1, hint: 'เช่น ไข่ลอยน้ำ สายรุ้ง', idea: 'การทดลองวิทยาศาสตร์ง่าย ๆ ที่เด็กประถมทำที่บ้านได้ ใช้ของในครัวหรือเครื่องเขียน เห็นผลชัดและว้าวภายในไม่กี่นาที', plan: 'เปิดด้วยผลลัพธ์ที่ชวนว้าวหรือคำถาม แล้วบอกของที่ใช้ (type list) ทำทีละขั้น 2-4 ฉาก (type number, value เป็น "ขั้นที่ 1") ให้ลองทายผล เฉลยผล อธิบายว่าทำไมด้วยการเปรียบเทียบง่าย ๆ และในบทพากย์ต้องมีประโยคชวนผู้ใหญ่ทำด้วยกัน' },
+  animal: { name: 'สัตว์โลก', icon: 'paw', c: 3, hint: 'เช่น หมึก เพนกวิน', idea: 'เรื่องจริงแปลก ๆ น่ารักของสัตว์ ที่เด็กฟังแล้วอยากเล่าต่อ', plan: 'เปิดด้วยคำถามหรือความสามารถสุดแปลกของสัตว์ เล่า 3-4 เรื่องจริงไล่จากว้าวน้อยไปว้าวมาก เปรียบเทียบขนาดหรือความเร็วกับสิ่งที่เด็กรู้จัก' },
+  space: { name: 'อวกาศ', icon: 'rocket', c: 2, hint: 'เช่น ดาวเสาร์ หลุมดำ', idea: 'เรื่องจริงน่าทึ่งในอวกาศ ดาวเคราะห์ ยานอวกาศ และนักบินอวกาศ ที่เด็กเข้าใจได้', plan: 'เปิดด้วยคำถามชวนจินตนาการ เล่าข้อเท็จจริง 3-4 ข้อ เปรียบเทียบกับสิ่งใกล้ตัวเด็ก' },
+  why: { name: 'รู้ไหมทำไม', icon: 'bulb', c: 0, hint: 'เช่น ทำไมฟ้าสีฟ้า', idea: 'คำถาม "ทำไม" ที่เด็กชอบถามเกี่ยวกับร่างกาย ธรรมชาติ อาหาร และของใช้รอบตัว', plan: 'เปิดด้วยคำถาม ให้เด็กลองทาย บอกคำตอบที่คนมักเข้าใจผิด แล้วเฉลยคำตอบจริงด้วยการเปรียบเทียบง่าย ๆ' },
+  quiz: { name: 'ทายซิอะไรเอ่ย', icon: 'question', c: 1, hint: 'เช่น ทายเสียงสัตว์ ผลไม้', idea: 'ชุดคำถามทายปัญหาสนุก ๆ 3 ข้อในธีมเดียวกัน มีคำตอบเดียวที่ถูกชัดเจน', plan: 'เปิดชวนเล่น แล้วทำ 3 ข้อ แต่ละข้อมี 2 ฉาก คือฉากคำถาม (type list, items เป็นตัวเลือก 3 ข้อ ห้ามบอกคำตอบ พูดนับถอยหลังสาม สอง หนึ่ง) และฉากเฉลย (type headline) พร้อมเกร็ดสั้น ๆ ปิดด้วยถามว่าได้กี่คะแนน' },
+  news: { name: 'ข่าวบันเทิง', icon: 'mic', c: 2, hint: 'เช่น ละครใหม่ คอนเสิร์ต' }
+};
+let MODE = 'exp'; const KID = () => MODE !== 'news';
+const KRULES = `กติกาสำหรับคลิปเด็ก (สำคัญที่สุด)
+- ข้อเท็จจริงต้องถูกและตรวจสอบได้ ห้ามแต่งตัวเลข เรื่องที่นักวิทยาศาสตร์ยังไม่แน่ใจให้บอกว่ายังไม่แน่ใจ
+- การทดลองต้องปลอดภัยเมื่อเด็กทำตาม: ห้ามใช้ไฟ ความร้อน น้ำร้อน ไมโครเวฟ ปลั๊กไฟ สารเคมีทำความสะอาด ของมีคม แก้วบาง ถ่านกระดุม แม่เหล็กลูกเล็ก ลูกโป่งใส่แก๊ส การกลั้นหายใจ ภาชนะปิดที่แรงดันสะสม หรือการกิน ชิม ดม สิ่งที่ใช้ทดลอง ถ้าต้องตัดให้ผู้ใหญ่เป็นคนตัด
+- ห้ามชวนทำท้าทายเสี่ยง แกล้งคนหรือสัตว์ หรือออกไปข้างนอกคนเดียว
+- ห้ามขอชื่อ อายุ โรงเรียน ที่อยู่ หรือรูปของเด็กในคอมเมนต์ ห้ามชวนซื้อของ
+- ไม่น่ากลัว ไม่มีเลือด ไม่ใช้ตัวละครการ์ตูนมีลิขสิทธิ์`;
 
 /* ---------- text ---------- */
 const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
@@ -230,13 +249,20 @@ const ICONS = {
   ticket(c) { c.save(); c.rotate(-.18); rr(c, -215, -110, 430, 220, 22); c.fill(); alt(c, () => { c.beginPath(); c.arc(-215, 0, 34, 0, 7); c.fill(); c.beginPath(); c.arc(215, 0, 34, 0, 7); c.fill(); for (let i = 0; i < 6; i++) c.fillRect(90, -92 + i * 34, 8, 18); c.save(); c.translate(-50, 5); c.scale(.36, .36); ICONS.star(c); c.restore(); }); c.restore(); },
   camera(c) { rr(c, -205, -100, 410, 260, 34); c.fill(); rr(c, -75, -155, 150, 90, 18); c.fill(); alt(c, () => { c.beginPath(); c.arc(0, 30, 92, 0, 7); c.fill(); }); c.beginPath(); c.arc(0, 30, 54, 0, 7); c.fill(); },
   megaphone(c) { c.beginPath(); c.moveTo(-170, -50); c.lineTo(110, -170); c.lineTo(110, 150); c.lineTo(-170, 50); c.fill(); rr(c, -120, 50, 80, 130, 16); c.fill(); c.lineWidth = 22; for (const a of [-.5, 0, .5]) ln(c, 150 * Math.cos(a) + 10, 150 * Math.sin(a) - 10, 220 * Math.cos(a) + 10, 220 * Math.sin(a) - 10); },
+  flask(c) { c.fillRect(-62, -190, 124, 34); c.beginPath(); c.moveTo(-42, -170); c.lineTo(42, -170); c.lineTo(42, -50); c.lineTo(165, 130); c.quadraticCurveTo(180, 180, 125, 180); c.lineTo(-125, 180); c.quadraticCurveTo(-180, 180, -165, 130); c.lineTo(-42, -50); c.fill(); alt(c, () => { c.beginPath(); c.moveTo(-92, 60); c.quadraticCurveTo(-40, 30, 0, 60); c.quadraticCurveTo(45, 90, 92, 60); c.lineTo(138, 128); c.quadraticCurveTo(146, 150, 122, 150); c.lineTo(-122, 150); c.quadraticCurveTo(-146, 150, -138, 128); c.fill(); }); c.beginPath(); c.arc(-30, 112, 16, 0, 7); c.arc(35, 122, 22, 0, 7); c.fill(); },
+  bulb(c) { c.beginPath(); c.arc(0, -50, 135, 0, 7); c.fill(); c.fillRect(-62, 50, 124, 60); alt(c, () => { c.fillRect(-55, 92, 110, 16); c.fillRect(-55, 122, 110, 16); }); rr(c, -45, 145, 90, 34, 16); c.fill(); alt(c, () => { c.beginPath(); c.arc(-45, -60, 16, 0, 7); c.arc(45, -60, 16, 0, 7); c.fill(); c.beginPath(); c.arc(0, -30, 46, .15, Math.PI - .15); c.fill(); }); },
+  rocket(c) { c.save(); c.rotate(.45); c.beginPath(); c.moveTo(0, -215); c.quadraticCurveTo(105, -90, 78, 90); c.lineTo(-78, 90); c.quadraticCurveTo(-105, -90, 0, -215); c.fill(); c.beginPath(); c.moveTo(-74, 0); c.lineTo(-150, 120); c.lineTo(-70, 95); c.moveTo(74, 0); c.lineTo(150, 120); c.lineTo(70, 95); c.fill(); alt(c, () => { c.beginPath(); c.arc(0, -45, 42, 0, 7); c.fill(); c.beginPath(); c.moveTo(-48, 105); c.lineTo(0, 205); c.lineTo(48, 105); c.fill(); }); c.restore(); },
+  paw(c) { c.beginPath(); c.ellipse(0, 75, 118, 95, 0, 0, 7); c.fill(); for (const [x, y, a] of [[-140, -25, -.4], [-55, -115, -.12], [55, -115, .12], [140, -25, .4]]) { c.beginPath(); c.ellipse(x, y, 44, 62, a, 0, 7); c.fill(); } },
+  question(c) { c.beginPath(); c.arc(0, 0, 195, 0, 7); c.fill(); alt(c, () => { c.save(); c.strokeStyle = A2; c.lineWidth = 46; c.lineCap = 'round'; c.beginPath(); c.arc(0, -45, 62, Math.PI, Math.PI * 2.35); c.quadraticCurveTo(0, 25, 0, 50); c.stroke(); c.beginPath(); c.arc(0, 118, 28, 0, 7); c.fill(); c.restore(); }); },
+  drop(c) { c.beginPath(); c.moveTo(0, -200); c.bezierCurveTo(60, -90, 140, -10, 140, 65); c.arc(0, 65, 140, 0, Math.PI); c.bezierCurveTo(-140, -10, -60, -90, 0, -200); c.fill(); alt(c, () => { c.beginPath(); c.arc(-45, 50, 15, 0, 7); c.arc(45, 50, 15, 0, 7); c.fill(); c.beginPath(); c.arc(0, 78, 42, .1, Math.PI - .1); c.fill(); }); },
+  leaf(c) { c.save(); c.rotate(.5); c.beginPath(); c.moveTo(0, -200); c.quadraticCurveTo(190, -20, 0, 160); c.quadraticCurveTo(-190, -20, 0, -200); c.fill(); c.lineWidth = 20; ln(c, 0, 150, 0, 210); alt(c, () => { c.save(); c.strokeStyle = A2; c.lineWidth = 12; ln(c, 0, -120, 0, 130); for (const y of [-50, 20, 80]) { ln(c, 0, y, 60, y - 45); ln(c, 0, y, -60, y - 45); } c.restore(); }); c.restore(); },
   chat(c) { rr(c, -200, -160, 400, 250, 60); c.fill(); c.beginPath(); c.moveTo(-110, 70); c.lineTo(-130, 180); c.lineTo(0, 80); c.fill(); alt(c, () => { for (const x of [-95, 0, 95]) { c.beginPath(); c.arc(x, -35, 26, 0, 7); c.fill(); } }); }
 };
 let A2 = INK;
 function alt(c, f) { const a = c.fillStyle; c.fillStyle = A2; f(); c.fillStyle = a; }
 function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function ln(c, a, b, d, e) { c.lineCap = 'round'; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
-const F = (w, s) => `${w} ${s}px Kanit, Anuphan, sans-serif`;
+const F = (w, s) => S.plan && S.plan.kids ? `700 ${s}px Mali, Kanit, sans-serif` : `${w} ${s}px Kanit, Anuphan, sans-serif`;
 function backdrop(c, p, i, T) {
   c.fillStyle = p.bg; c.fillRect(0, 0, W0, H0); c.fillStyle = p.d;
   if (i % 4 === 0) { c.save(); c.translate(540, 560); c.rotate(T * .12); for (let k = 0; k < 12; k++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(-190, -1900); c.lineTo(190, -1900); c.fill(); } c.restore(); }
@@ -286,16 +312,16 @@ function drawFrame(c, T) {
   if (md) footage(c, md, sc, i, t, hm);
   // channel strip
   c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = F(800, 46);
-  const ch = $('chan').value.trim() || 'ข่าวบันเทิง', cw = c.measureText(ch).width;
+  const ch = $('chan').value.trim() || 'คลิปสนุก', cw = c.measureText(ch).width;
   c.fillStyle = INK; c.fillRect(70, 130, cw + 56, 84); c.fillStyle = '#fff'; c.fillText(ch, 98, 188);
-  c.font = F(700, 38); const dt = P.demo ? 'ตัวอย่าง ข่าวสมมติ' : P.date || '', dw = c.measureText(dt).width; if (dt) { c.fillStyle = '#fff'; c.fillRect(70 + cw + 56, 130, dw + 44, 84); c.fillStyle = INK; c.fillText(dt, 70 + cw + 78, 186); }
+  c.font = F(700, 38); const dt = P.demo ? 'ตัวอย่าง' : P.date || '', dw = c.measureText(dt).width; if (dt) { c.fillStyle = '#fff'; c.fillRect(70 + cw + 56, 130, dw + 44, 84); c.fillStyle = INK; c.fillText(dt, 70 + cw + 78, 186); }
   // body
   const big = sc.big || '', sub = sc.sub || '', items = (sc.items || []).filter(Boolean).slice(0, 4);
   if (sc.type === 'number' && sc.value) {
     if (!md) picture(c, p, sc, i, t, 430, .5);
     const m = String(sc.value).match(/^([^\d]*)([\d,]+(?:\.\d+)?)(.*)$/); let v = String(sc.value);
-    if (m && t < 1) { const n = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, plain = !/,/.test(m[2]); const x = (n * eOut(t / .9)).toFixed(dec); v = m[1] + (plain ? x : Number(x).toLocaleString('en-US', { minimumFractionDigits: dec })) + m[3]; }
-    c.textAlign = 'center'; const { s } = fit(c, String(sc.value), 940, 1, md ? 210 : 300, 110); c.font = F(800, s); c.fillStyle = p.fg; c.globalAlpha = clamp(t / .25); c.fillText(v, 540, md ? 1080 : 850); c.globalAlpha = 1;
+    if (m && t < 1 && parseFloat(m[2].replace(/,/g, '')) > 20) { const n = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, plain = !/,/.test(m[2]); const x = (n * eOut(t / .9)).toFixed(dec); v = m[1] + (plain ? x : Number(x).toLocaleString('en-US', { minimumFractionDigits: dec })) + m[3]; }
+    c.textAlign = 'center'; const { s } = fit(c, String(sc.value), 940, 1, /^[\d,.]+\S{0,2}$/.test(String(sc.value)) ? (md ? 210 : 300) : (md ? 160 : 190), 80); c.font = F(800, s); c.fillStyle = p.fg; c.globalAlpha = clamp(t / .25); c.fillText(v, 540, md ? 1080 : 850); c.globalAlpha = 1;
     slabs(c, big, md ? 1140 : 930, t - .3, p, 2, md ? 78 : 92);
   } else if (sc.type === 'list' && items.length) {
     if (!md) picture(c, p, sc, i, t, 390, .42);
@@ -312,7 +338,7 @@ function drawFrame(c, T) {
   if (cp) { c.font = F(700, 60); let s = 60, l = wrap(c, cp.s, 880); if (l.length > 2) { s = 50; c.font = F(700, s); l = wrap(c, cp.s, 900); } const h = l.length * s * 1.42 + 34, w = Math.max(...l.map(x => c.measureText(x).width)) + 70, y = 1500 - h / 2; c.fillStyle = INK; rr(c, 540 - w / 2, y, w, h, 18); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; l.forEach((x, n) => c.fillText(x, 540, y + 17 + s * 1.03 + n * s * 1.42)); }
   if (md) { const tx = md.credit; c.font = F(500, 28); c.textAlign = 'left'; const w = Math.min(880, c.measureText(tx).width + 28); c.fillStyle = 'rgba(28,15,31,.85)'; c.fillRect(70, 222, w, 46); c.fillStyle = '#fff'; c.fillText(tx, 84, 255, 852); }
   // source line
-  const src = P.demo ? 'ที่มา: ตัวอย่างสมมติ' : (sc.source || (P.sources || []).map(x => x.name).slice(0, 2).join(', ')); if (src) { const tx = src.startsWith('ที่มา') ? src : 'ที่มา: ' + src; c.font = F(500, 32); c.textAlign = 'center'; const w = Math.min(900, c.measureText(tx).width + 40); c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(540 - w / 2, 1620, w, 56); c.fillStyle = INK; c.fillText(tx, 540, 1660, 860); }
+  const src = P.demo ? '' : (sc.source || (P.sources || []).map(x => x.name).slice(0, 2).join(', ')); if (src) { const tx = src.startsWith('ที่มา') ? src : 'ที่มา: ' + src; c.font = F(500, 32); c.textAlign = 'center'; const w = Math.min(900, c.measureText(tx).width + 40); c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(540 - w / 2, 1620, w, 56); c.fillStyle = INK; c.fillText(tx, 540, 1660, 860); }
   // progress and wipe between scenes
   c.fillStyle = 'rgba(28,15,31,.35)'; c.fillRect(0, 0, W0, 14); c.fillStyle = '#fff'; c.fillRect(0, 0, W0 * T / S.dur, 14);
   if (i > 0 && t < .4) { const k = eOut(t / .4), q = PAL[(i + 1) % 4], x = k * 1900; c.fillStyle = q.bg; c.beginPath(); c.moveTo(x - 500, 0); c.lineTo(1700, 0); c.lineTo(1700, H0); c.lineTo(x - 800, H0); if (x < 1700) c.fill(); }
@@ -333,7 +359,7 @@ function build() {
   S.tl = S.plan.scenes.map(() => ({ a: 0, b: 0 }));
   let last = 0; S.plan.scenes.forEach((_, k) => { const f = S.caps.find(x => x.k === k); if (f) last = f.a; S.tl[k].a = last; });
   S.tl.forEach((x, k) => x.b = k + 1 < S.tl.length ? S.tl[k + 1].a : S.dur);
-  S.buf = S.voice ? mix(S.voice, S.dur, $('music').checked) : null;
+  S.buf = S.voice ? mix(S.voice, S.dur, $('music').checked, S.plan.kids ? S.tl.slice(1).map(x => x.a) : null) : null;
   S.t = clamp(S.t, 0, S.dur - .01); $('bExport').disabled = !S.voice || S.busy; draw();
 }
 function alignPauses(w, pa) {
@@ -341,17 +367,19 @@ function alignPauses(w, pa) {
   const sp = segs.reduce((s, [a, b]) => s + b - a, 0), real = x => { let acc = 0; for (const [a, b] of segs) { if (acc + b - a >= x) return a + x - acc; acc += b - a; } return pa.s1; };
   let acc = 0; return w.map(k => { let t = real(acc / tot * sp), bd = .7, best = null; acc += k; for (const [, b] of pa.list) if (Math.abs(b - t) < bd) { bd = Math.abs(b - t); best = b; } return best ?? t; });
 }
-function mix(v, dur, music) {
+function mix(v, dur, music, pops) {
   const sr = v.sampleRate, L = Math.round(dur * sr), out = new AudioBuffer({ length: L, numberOfChannels: 1, sampleRate: sr }), o = out.getChannelData(0);
   for (let ch = 0; ch < v.numberOfChannels; ch++) { const d = v.getChannelData(ch), g = 1 / v.numberOfChannels; for (let i = 0; i < Math.min(L, d.length); i++) o[i] += d[i] * g; }
+  const TAU = 6.2832, beat = 60 / (pops ? 126 : 112), add = (t, len, f) => { const s = Math.round(t * sr), n = Math.min(L - s, Math.round(len * sr)); for (let i = 0; i < n; i++) o[s + i] += f(i / sr) * clamp((dur - t) / 1.2); }, bass = pops ? [65.4, 87.3, 98, 65.4] : [55, 55, 65.4, 49], ch = pops ? [[523, 659, 784], [523, 698, 880], [494, 587, 784], [523, 659, 784]] : [[220, 277.2, 329.6], [220, 277.2, 329.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];
+  for (const t of pops || []) add(t, .16, x => .16 * Math.sin(TAU * (420 * x + 2600 * x * x)) * Math.exp(-x * 26));
   if (!music) return out;
-  const beat = 60 / 112, add = (t, len, f) => { const s = Math.round(t * sr), n = Math.min(L - s, Math.round(len * sr)); for (let i = 0; i < n; i++) o[s + i] += f(i / sr) * clamp((dur - t) / 1.2); }, TAU = 6.2832, bass = [55, 55, 65.4, 49], ch = [[220, 277.2, 329.6], [220, 277.2, 329.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];
   for (let b = 0, t = 0; t < dur; b++, t = b * beat) {
     const bar = Math.floor(b / 4) % 4;
     add(t, .22, x => .06 * Math.sin(TAU * (48 * x + 5 * (1 - Math.exp(-x * 28)))) * Math.exp(-x * 14));
     add(t + beat / 2, .05, x => .012 * (Math.random() * 2 - 1) * Math.exp(-x * 90));
     add(t + beat / 2, beat * .45, x => .035 * Math.sin(TAU * bass[bar] * 2 * x) * Math.exp(-x * 6));
-    if (b % 2) for (const f of ch[bar]) add(t, .3, x => .01 * Math.sin(TAU * f * x) * Math.exp(-x * 9));
+    if (pops) { const f = ch[bar][[0, 2, 1, 2][b % 4]]; add(t, .22, x => .022 * Math.sin(TAU * f * x) * Math.exp(-x * 13)); add(t + beat / 2, .16, x => .012 * Math.sin(TAU * ch[bar][1] * 2 * x) * Math.exp(-x * 18)); }
+    else if (b % 2) for (const f of ch[bar]) add(t, .3, x => .01 * Math.sin(TAU * f * x) * Math.exp(-x * 9));
   }
   for (let i = 0; i < L; i++) o[i] = clamp(o[i], -1, 1);
   return out;
@@ -613,7 +641,11 @@ async function run(btn, stat, msg, fn) {
   try { const m = await fn(); clearInterval(tm); $(stat).textContent = m || ''; good = true; } catch (e) { clearInterval(tm); $(stat).textContent = 'ไม่สำเร็จ: ' + (e.message || e); }
   busy(btn, false); return good;
 }
-const askNews = skip => ask(`วันนี้คือ ${today()} ค้นเว็บหาข่าวบันเทิงไทยใน${$('range').value} หมวด: ${$('cat').value}${$('q').value.trim() ? ' เกี่ยวกับ: ' + $('q').value.trim() : ''}
+const askIdeas = skip => ask(`เสนอหัวข้อคลิปสั้นภาษาไทยสำหรับเด็กอายุ 6-12 ปี แนว: ${MODES[MODE].idea}${$('q').value.trim() ? '\nเกี่ยวกับ: ' + $('q').value.trim() : ''}
+เสนอ 8 หัวข้อที่ต่างกัน ค้นเว็บยืนยันว่าเป็นเรื่องจริงจากแหล่งน่าเชื่อถือ เช่น พิพิธภัณฑ์ มหาวิทยาลัย หน่วยงานวิทยาศาสตร์ สารานุกรม เลือกเรื่องที่มีภาพหรือคลิปประกอบหาได้ง่าย${skip.length ? '\nเคยทำแล้ว ห้ามซ้ำ: ' + JSON.stringify(skip) : ''}
+${KRULES}
+รูปแบบ: {"news":[{"headline":"ชื่อเรื่องสั้น ชวนเด็กอยากดู","summary":"สรุป 1-2 ประโยคว่าคลิปจะมีอะไร","facts":["ข้อเท็จจริง ของที่ใช้ ขั้นตอน หรือคำถามกับคำตอบ 4-8 ข้อ ละเอียดพอจะเขียนบท"],"published":"","category":"${MODES[MODE].name}","sources":[{"name":"ชื่อเว็บ","url":"ลิงก์ตรงจากผลค้นหา"}]}]}`, true).then(j => (Array.isArray(j.news) ? j.news : []).filter(n => n && n.headline));
+const askNews = skip => KID() ? askIdeas(skip) : ask(`วันนี้คือ ${today()} ค้นเว็บหาข่าวบันเทิงไทยใน${$('range').value} หมวด: ${$('cat').value}${$('q').value.trim() ? ' เกี่ยวกับ: ' + $('q').value.trim() : ''}
 ค้นหลายคำค้น เลือกจากสำนักข่าวไทยที่น่าเชื่อถือหรือประกาศทางการ เลือก 8-10 ข่าวที่คนสนใจและไม่ซ้ำเรื่องกัน ตรวจวันที่เผยแพร่ให้อยู่ในช่วงเวลา ถ้ามีไม่ถึงก็ส่งเท่าที่มี เรียงจากข่าวที่เด่นและมีแหล่งข่าวยืนยันมากที่สุดก่อน${$('onlyPic').checked ? '\nต้องใช้รูปจาก Wikimedia จึงให้เน้นข่าวของนักแสดง นักร้อง วง หรือผู้กำกับที่มีชื่อเสียงและน่าจะมีหน้าวิกิพีเดีย เลี่ยงข่าวของเน็ตไอดอล แม่ค้าออนไลน์ หรือคนทั่วไป' : ''}${skip.length ? '\nห้ามเลือกเรื่องหรือคนเหล่านี้ซ้ำ: ' + JSON.stringify(skip) : ''}
 ${RULES}
 people = คน วง หรือผลงานหลักของข่าว ไม่เกิน 3 เรียงตามความสำคัญ th เป็นชื่อจริงนามสกุลหรือชื่อวงแบบเต็ม ไม่ใส่ชื่อเล่น en เป็นชื่ออังกฤษที่ใช้จริง
@@ -624,31 +656,39 @@ async function photosFor(list) { // how many tagged, reusable photos exist of th
     for (const p of (Array.isArray(n.people) ? n.people : []).slice(0, 3)) { try { let l = p && p.th ? await one(p.th) : []; if (!l.length && p && p.en) l = await one(p.en); if (l.length) { n.who.push(p.th || p.en); n.photos.push(...l); } } catch (e) { fail++; } } } };
   await Promise.all([work(), work(), work()]); return fail;
 }
-$('bFind').onclick = () => run('bFind', 'fStat', 'กำลังค้นข่าวและเช็กรูป…', async () => {
-  S.links.clear(); const want = $('onlyPic').checked && !IN_CLAUDE; let all = await askNews(done()), fail = 0;
-  if (!IN_CLAUDE) fail = await photosFor(all);
+$('bFind').onclick = () => run('bFind', 'fStat', KID() ? 'กำลังคิดเรื่องสนุก…' : 'กำลังค้นข่าวและเช็กรูป…', async () => {
+  S.links.clear(); const want = $('onlyPic').checked && !IN_CLAUDE && !KID(); let all = await askNews(done()), fail = 0;
+  if (!IN_CLAUDE && !KID()) fail = await photosFor(all);
   if (want && !fail && all.filter(n => n.photos.length).length < 3) { const more = await askNews([...done(), ...all.map(n => n.headline)]); fail += await photosFor(more); all = [...all, ...more]; }
-  S.all = all; S.noCheck = fail > 0; return showNews();
+  S.all = all; S.allMode = MODE; S.noCheck = fail > 0; return showNews();
 });
 function showNews() {
-  const all = S.all || [], want = $('onlyPic').checked && !IN_CLAUDE, has = all.filter(n => (n.photos || []).length); S.news = want ? has : [...all].sort((a, b) => !!(b.photos || []).length - !!(a.photos || []).length); renderNews();
+  const all = S.all || [], want = $('onlyPic').checked && !IN_CLAUDE && !KID(), has = all.filter(n => (n.photos || []).length); S.news = want ? has : [...all].sort((a, b) => !!(b.photos || []).length - !!(a.photos || []).length); renderNews();
+  if (KID()) return all.length ? `ได้ ${all.length} เรื่อง ติ๊กเลือกเรื่องที่จะทำคลิป` : 'ยังไม่ได้เรื่อง ลองกดอีกครั้ง';
   if (!all.length) return 'ไม่พบข่าวในช่วงนี้ ลองขยายช่วงเวลา'; const hid = all.length - S.news.length, busyLib = S.noCheck ? ' คลังรูปตอบไม่ครบ ลองใหม่อีกครั้งอาจเจอเพิ่ม' : '';
   if (!S.news.length) return `พบ ${all.length} ข่าว แต่ไม่มีรูปในคลังเลย ลองขยายช่วงเวลา หรือเอาติ๊ก "เฉพาะข่าวที่มีรูป" ออก${busyLib}`;
   return `${want ? 'พบข่าวที่มีรูป' : 'พบ'} ${S.news.length} ข่าว${hid ? ` ซ่อนไว้ ${hid} ข่าวที่ไม่มีรูป` : ''} ติ๊กเลือกข่าวที่จะทำคลิป${busyLib}`;
 }
 $('onlyPic').onchange = () => { store.set('ens_pic', $('onlyPic').checked ? '1' : '0'); if (S.all) $('fStat').textContent = showNews(); };
-function photoRow(n) { const l = n.photos || [], d = el('div', { className: 'pics' }); if (IN_CLAUDE) return ''; if (!l.length) { d.append(el('span', { className: 'mut', textContent: 'ไม่มีรูปในคลัง' })); return d; } l.slice(0, 4).forEach(m => d.append(el('img', { src: m.small, alt: m.tag, loading: 'lazy' }))); d.append(el('span', { className: 'mut', textContent: `มีรูป ${l.length}${l.length >= 8 ? '+' : ''} (${n.who.join(', ')})` })); return d; }
+function photoRow(n) { const l = n.photos || [], d = el('div', { className: 'pics' }); if (IN_CLAUDE || KID()) return ''; if (!l.length) { d.append(el('span', { className: 'mut', textContent: 'ไม่มีรูปในคลัง' })); return d; } l.slice(0, 4).forEach(m => d.append(el('img', { src: m.small, alt: m.tag, loading: 'lazy' }))); d.append(el('span', { className: 'mut', textContent: `มีรูป ${l.length}${l.length >= 8 ? '+' : ''} (${n.who.join(', ')})` })); return d; }
 function links(list) { const d = el('div', { className: 'src' }); (list || []).forEach(s => { if (!s) return; if (!/^https?:\/\//.test(s.url || '')) { d.append(el('span', { textContent: s.name || '' })); return; } const a = el('a', { href: s.url, target: '_blank', rel: 'noopener', textContent: s.name || s.url }); d.append(a); if (S.links.size && !S.links.has(norm(s.url))) d.append(el('span', { className: 'mut', textContent: '(ลิงก์นี้ไม่อยู่ในผลค้น เปิดเช็กก่อน)' })); }); return d; }
 function renderNews() {
-  const u = $('news'); u.replaceChildren(...S.news.map((n, i) => { const id = 'n' + i; return el('li', {}, el('input', { type: 'checkbox', id, checked: i === 0 }), el('div', {}, el('label', { htmlFor: id }, el('h3', { textContent: n.headline }), el('p', { textContent: n.summary || '' }), el('p', { className: 'mut' }, el('span', { className: 'tag', textContent: n.category || 'บันเทิง' }), n.published || '')), photoRow(n), links(n.sources))); }));
+  const u = $('news'); u.replaceChildren(...S.news.map((n, i) => { const id = 'n' + i; return el('li', {}, el('input', { type: 'checkbox', id, checked: i === 0 }), el('div', {}, el('label', { htmlFor: id }, el('h3', { textContent: n.headline }), el('p', { textContent: n.summary || '' }), el('p', { className: 'mut' }, el('span', { className: 'tag', textContent: n.category || MODES[MODE].name }), n.published || '')), photoRow(n), links(n.sources))); }));
   u.hidden = $('writeBox').hidden = !S.news.length;
 }
 const planShape = `{"title":"ชื่อคลิป","caption":"แคปชั่นโพสต์ 2-3 บรรทัด","hashtags":["#..."],"scenes":[{"type":"headline|number|list|ask","say":"บทพากย์ของฉากนี้","big":"ข้อความใหญ่บนจอ ไม่เกิน 32 ตัวอักษร","sub":"ข้อความรอง ไม่เกิน 45 ตัวอักษร","value":"ตัวเลขพร้อมหน่วย เฉพาะ type number","items":["ข้อสั้น ๆ ไม่เกิน 26 ตัวอักษร 2-4 ข้อ เฉพาะ type list"],"icon":"${Object.keys(ICONS).join('|')}","source":"ชื่อสำนักข่าวของฉากนี้"}]}`;
 $('bWrite').onclick = () => {
-  const pick = S.news.filter((_, i) => $('n' + i) && $('n' + i).checked); if (!pick.length) { $('wStat').textContent = 'ติ๊กเลือกข่าวอย่างน้อย 1 ข่าว'; return; }
-  return run('bWrite', 'wStat', 'กำลังอ่านข่าวและเขียนบท…', async () => {
+  const pick = S.news.filter((_, i) => $('n' + i) && $('n' + i).checked); if (!pick.length) { $('wStat').textContent = 'ติ๊กเลือกอย่างน้อย 1 เรื่อง'; return; }
+  return run('bWrite', 'wStat', 'กำลังเขียนบท…', async () => {
     const sec = +$('len').value, ch = Math.round(sec * 12.3);
-    const j = await ask(`วันนี้คือ ${today()} เขียนบทคลิปข่าวบันเทิงแนวตั้งภาษาไทยจากข่าวเหล่านี้ ค้นเว็บเพื่อยืนยันรายละเอียดก่อนเขียน
+    const kids = KID(), M = MODES[MODE], n = pick.map(({ photos, who, ...x }) => x);
+    const j = kids ? await ask(`เขียนบทคลิปสั้นแนวตั้งภาษาไทยสำหรับเด็กอายุ 6-12 ปี แนว ${M.name} จากหัวข้อนี้ ค้นเว็บยืนยันข้อเท็จจริงก่อนเขียน
+หัวข้อ: ${JSON.stringify(n)}
+โครงเรื่อง: ${M.plan}
+ความยาวรวมของ say ทุกฉาก ${Math.round(ch * .88)}-${ch} ตัวอักษร (ประมาณ ${sec} วินาที) แบ่งเป็น ${Math.max(5, Math.round(sec / 7))} ฉากโดยประมาณ น้ำเสียง: ${$('tone').value}
+ประโยคสั้น คำง่าย คำยากให้อธิบายทันที มีจังหวะตื่นเต้นและมุกน่ารัก ฉากสุดท้ายเป็นคำถามชวนคิด (type ask) เว้นวรรคใน say ทุกช่วง 18-28 ตัวอักษร ไม่มีอีโมจิ สลับ icon ให้ตรงเรื่อง ใช้ value เฉพาะเลขขั้นหรือตัวเลขจริง
+${KRULES}
+รูปแบบ: ${planShape}`, true) : await ask(`วันนี้คือ ${today()} เขียนบทคลิปข่าวบันเทิงแนวตั้งภาษาไทยจากข่าวเหล่านี้ ค้นเว็บเพื่อยืนยันรายละเอียดก่อนเขียน
 ข่าว: ${JSON.stringify(pick.map(({ photos, who, ...n }) => n))}
 ความยาวรวมของ say ทุกฉาก ${Math.round(ch * .88)}-${ch} ตัวอักษร (ประมาณ ${sec} วินาที) แบ่งเป็น ${Math.max(4, Math.round(sec / 8))} ฉากโดยประมาณ น้ำเสียง: ${$('tone').value}
 ฉากแรกเป็นฮุกจากข้อเท็จจริงจริงของข่าว ห้ามพาดหัวเกินจริง ฉากสุดท้ายเป็นคำถามชวนคอมเมนต์ (type ask) ในบทพากย์ต้องเอ่ยชื่อสำนักข่าวที่เป็นที่มาอย่างน้อย 1 ครั้ง
@@ -657,7 +697,7 @@ ${RULES}
 รูปแบบ: ${planShape}`, true);
     if (!Array.isArray(j.scenes) || !j.scenes.length) throw new Error('บทที่ได้ไม่มีฉาก ลองอีกครั้ง');
     const src = []; pick.forEach(n => (n.sources || []).forEach(s => { if (s && !src.some(x => x.url === s.url)) src.push(s); }));
-    setPlan({ ...j, scenes: j.scenes.map(clean).filter(s => s.say), sources: src, facts: pick.map(({ photos, who, ...n }) => n), date: new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) });
+    setPlan({ ...j, kids, demo: undefined, scenes: j.scenes.map(clean).filter(s => s.say), sources: src, facts: pick.map(({ photos, who, ...n }) => n), date: kids ? M.name : new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) });
     $('h-sc').scrollIntoView({ behavior: 'smooth' });
     $('wStat').textContent = 'เขียนบทแล้ว กำลังตรวจข้อเท็จจริง…'; try { await check(); } catch (e) { $('cStat').textContent = 'ตรวจข้อเท็จจริงไม่สำเร็จ: ' + e.message + ' กดตรวจอีกรอบก่อนอนุมัติ'; } $('wStat').textContent = 'กำลังหารูปและคลิป…'; await $('bMedia').onclick(); return 'บทและภาพพร้อมให้ตรวจแล้ว';
   });
@@ -665,9 +705,9 @@ ${RULES}
 const clean = s => ({ type: ['headline', 'number', 'list', 'ask'].includes(s.type) ? s.type : 'headline', say: String(s.say || '').trim(), big: String(s.big || '').trim(), sub: String(s.sub || '').trim(), value: String(s.value || '').trim(), items: (Array.isArray(s.items) ? s.items : []).map(String), icon: ICONS[s.icon] ? s.icon : 'star', source: String(s.source || '').trim() });
 function applyFix(s) { const f = s.issue.x || {}; s.say = s.issue.fix; for (const k of ['big', 'sub', 'value']) if (typeof f[k] === 'string') s[k] = f[k]; if (Array.isArray(f.items)) s.items = f.items.map(String); if (s.type === 'number' && !s.value) s.type = 'headline'; delete s.issue; }
 async function check() {
-  if (S.plan.demo) { $('cStat').textContent = 'นี่คือบทตัวอย่าง หาข่าวจริงก่อนแล้วค่อยตรวจ'; return; }
+  if (S.plan.demo) { $('cStat').textContent = 'นี่คือบทตัวอย่าง เลือกเรื่องก่อนแล้วค่อยตรวจ'; return; }
   const p = S.plan; p.checked = false; p.scenes.forEach(s => delete s.issue);
-  const j = await ask(`วันนี้คือ ${today()} คุณเป็นบรรณาธิการตรวจข่าว ค้นเว็บตรวจบทนี้ทีละฉาก ทั้งบทพากย์และข้อความบนจอ หาชื่อสะกดผิด วันที่ ตัวเลข คำพูด หรือข้อกล่าวอ้างที่ไม่มีแหล่งข่าวรองรับ รวมถึงถ้อยคำที่เสี่ยงหมิ่นประมาท
+  const j = await ask(`${p.kids ? 'นี่คือคลิปความรู้สำหรับเด็ก นอกจากข้อเท็จจริง ให้ตรวจความปลอดภัยเมื่อเด็กทำตามด้วย ขั้นตอนไหนเสี่ยงหรือทำแล้วไม่ได้ผลจริงให้รายงานและแก้เป็นวิธีที่ปลอดภัย\n' + KRULES + '\n' : ''}วันนี้คือ ${today()} คุณเป็นบรรณาธิการตรวจข่าว ค้นเว็บตรวจบทนี้ทีละฉาก ทั้งบทพากย์และข้อความบนจอ หาชื่อสะกดผิด วันที่ ตัวเลข คำพูด หรือข้อกล่าวอ้างที่ไม่มีแหล่งข่าวรองรับ รวมถึงถ้อยคำที่เสี่ยงหมิ่นประมาท
 ข้อมูลข่าว: ${JSON.stringify(p.facts)}
 บท: ${JSON.stringify(p.scenes.map((s, i) => ({ scene: i + 1, say: s.say, big: s.big, sub: s.sub, value: s.value, items: s.items })))}
 รายงานเฉพาะจุดที่ผิดหรือยืนยันไม่ได้จริง ๆ fix คือบทพากย์ใหม่ทั้งฉากที่แก้แล้ว ถ้าข้อความบนจอผิดด้วยให้ใส่ big, sub, value หรือ items ที่แก้แล้ว ถ้าตัดออกให้เป็นค่าว่าง
@@ -677,7 +717,7 @@ async function check() {
   const is = (Array.isArray(j.issues) ? j.issues : []).filter(x => p.scenes[x.scene - 1]); is.forEach(x => p.scenes[x.scene - 1].issue = { problem: String(x.problem || ''), fix: String(x.fix || ''), x });
   if (j.caption_fix && typeof j.caption_fix === 'string') { $('cap').value = j.caption_fix; credits(); }
   p.checked = true;
-  renderScenes(); $('cStat').textContent = is.length ? `AI พบ ${is.length} จุดที่ควรแก้ ดูแถบสีชมพูในฉากนั้น` : 'AI ไม่พบจุดผิด อ่านเทียบกับลิงก์ข่าวอีกครั้งก่อนอนุมัติ';
+  renderScenes(); $('cStat').textContent = is.length ? `AI พบ ${is.length} จุดที่ควรแก้ ดูแถบสีชมพูในฉากนั้น` : 'AI ไม่พบจุดผิด อ่านเทียบกับลิงก์ที่มาอีกครั้งก่อนอนุมัติ';
 }
 $('bCheck').onclick = () => run('bCheck', 'cStat', 'กำลังตรวจข้อเท็จจริง…', async () => { await check(); return $('cStat').textContent; });
 
@@ -694,7 +734,7 @@ function renderScenes() {
   const P = S.plan, box = $('scenes');
   box.replaceChildren(...P.scenes.map((s, i) => {
     const d = el('div', { className: 'sc' }), say = el('textarea', { id: 'say' + i, value: s.say, rows: 3 }), big = el('input', { id: 'big' + i, value: s.big }), ic = el('select', { id: 'ic' + i });
-    const NM = { mic: 'ไมค์', film: 'ภาพยนตร์', tv: 'โทรทัศน์', music: 'เพลง', star: 'ดาว', heart: 'หัวใจ', trophy: 'รางวัล', calendar: 'ปฏิทิน', ticket: 'ตั๋ว', camera: 'กล้อง', megaphone: 'ประกาศ', chat: 'พูดคุย' };
+    const NM = { mic: 'ไมค์', film: 'ภาพยนตร์', tv: 'โทรทัศน์', music: 'เพลง', star: 'ดาว', heart: 'หัวใจ', trophy: 'รางวัล', calendar: 'ปฏิทิน', ticket: 'ตั๋ว', camera: 'กล้อง', megaphone: 'ประกาศ', chat: 'พูดคุย', flask: 'ขวดทดลอง', bulb: 'หลอดไฟ', rocket: 'จรวด', paw: 'อุ้งเท้า', question: 'คำถาม', drop: 'หยดน้ำ', leaf: 'ใบไม้' };
     Object.keys(ICONS).forEach(k => ic.append(el('option', { value: k, textContent: NM[k], selected: k === s.icon })));
     say.onchange = () => { s.say = say.value.trim() || s.say; dirty(true); }; big.oninput = () => { s.big = big.value; dirty(); }; ic.onchange = () => { s.icon = ic.value; dirty(); };
     const see = el('button', { type: 'button', textContent: 'ดูฉาก' }), del = el('button', { type: 'button', textContent: 'ลบ', disabled: P.scenes.length < 2 });
@@ -765,10 +805,11 @@ function credits() { // keep the credit line of the post caption in step with th
 }
 const refresh = () => { renderScenes(); credits(); draw(); save(); };
 async function findMedia(say) {
-  const P = S.plan; if (P.demo) throw new Error('นี่คือบทตัวอย่าง หาข่าวจริงก่อน');
+  const P = S.plan; if (P.demo) throw new Error('นี่คือบทตัวอย่าง เลือกเรื่องก่อน');
   const sc = P.scenes.map((s, i) => ({ scene: i + 1, say: s.say, big: s.big }));
   say('AI กำลังคิดว่าแต่ละฉากควรใช้ภาพอะไร');
-  const q = await ask(`คุณเป็นบรรณาธิการภาพข่าว วางแผนภาพให้ทุกฉากของบทนี้ ภาพต้องตรงกับสิ่งที่ฉากนั้นพูดถึง ห้ามขาดฉาก
+  const kidNote = P.kids ? 'คลิปนี้เป็นคลิปความรู้สำหรับเด็ก คำว่าข่าวหมายถึงหัวข้อของคลิป ชื่อเฉพาะรวมถึงชนิดสัตว์ ดาว และสิ่งของที่พูดถึง ภาพต้องสดใส ชัด ไม่น่ากลัว ไม่เห็นหน้าเด็กชัด ๆ ฉากคำถามทายปัญหาห้ามใช้ภาพที่เฉลยคำตอบ\n' : '';
+  const q = await ask(`${kidNote}คุณเป็นบรรณาธิการภาพข่าว วางแผนภาพให้ทุกฉากของบทนี้ ภาพต้องตรงกับสิ่งที่ฉากนั้นพูดถึง ห้ามขาดฉาก
 บท: ${JSON.stringify(sc)}
 ข้อมูลข่าว: ${JSON.stringify((P.facts || []).map(f => ({ headline: f.headline, summary: f.summary, facts: f.facts })))}
 main = คน วง หรือผลงานหลักของข่าว เรียงตามความสำคัญ ไม่เกิน 3
@@ -785,7 +826,7 @@ stock = คำค้นคลิปประกอบภาษาอังกฤ
   let warn = ''; const uniq = l => { const had = new Set(); return l.filter(x => !had.has(x.page || x.url) && had.add(x.page || x.url)); };
   const who = async n => { let l = await get(named, n.th); if (!l.length) l = await get(named, n.en); if (l.length < 4) l = [...l, ...(await get(commons, n.en && `"${n.en}"`)).slice(0, 5), ...(await get(commons, n.th && `"${n.th}"`)).slice(0, 3)]; return uniq(l); };
   for (let i = 0; i < Q.length; i++) {
-    say(`กำลังหาภาพที่ตรงกับข่าว ฉาก ${i + 1}/${Q.length}`);
+    say(`กำลังหาภาพที่ตรงกับเรื่อง ฉาก ${i + 1}/${Q.length}`);
     const own = []; for (const n of Q[i].names) own.push(...(await who(n)).slice(0, 6)); if (!own.length) for (const n of main) own.push(...(await who(n)).slice(0, 4));
     const st = []; for (const k of Q[i].stock) { if (st.length >= 9) break; let l = [...(await get(pixabay, k)).slice(0, 4), ...(await get(pexels, k)).slice(0, 3)]; if (!l.length) l = (await get(commons, k)).slice(0, 3); st.push(...l); }
     Q[i].l = uniq([...own.slice(0, 9), ...st]).slice(0, 16);
@@ -798,7 +839,7 @@ stock = คำค้นคลิปประกอบภาษาอังกฤ
     const opt = Q[i].l.map((m, id) => ({ m, id })); let rank = [];
     if (opt.length) {
       const pics = (await Promise.all(opt.map(async o => { const data = await thumb(o.m); return data && { label: 'ภาพ id ' + o.id, data }; }))).filter(Boolean);
-      const j = await ask(`คุณเป็นบรรณาธิการภาพข่าว ให้คะแนนว่าภาพไหนตรงกับฉากนี้
+      const j = await ask(`${kidNote}คุณเป็นบรรณาธิการภาพข่าว ให้คะแนนว่าภาพไหนตรงกับฉากนี้
 ข่าว: ${JSON.stringify((P.facts || []).map(f => f.headline))}
 บทของฉาก: ${s.say}
 ต้องเห็น: ${Q[i].need}
@@ -830,7 +871,7 @@ let artModel = '';
 async function artFor(s) { // drawn, never photo-like, never a likeness of someone in the news
   const key = $('kOai').value.trim(); if (!key) { openKeys('kOai'); throw new Error('ต้องใช้ OpenAI key'); }
   if (!artModel) { try { const j = await jget('https://api.openai.com/v1/models', { Authorization: 'Bearer ' + key }), v = x => parseFloat(x.slice(10)) || 1; artModel = (j.data || []).map(m => m.id).filter(x => /^gpt-image-\d+(\.\d+)?$/.test(x)).sort((a, b) => v(b) - v(a))[0] || 'gpt-image-1'; } catch (e) { artModel = 'gpt-image-1'; } }
-  const prompt = `Flat editorial illustration for a Thai entertainment news video, bold simple shapes, hot pink, yellow, deep purple and teal, clearly a drawing and not a photo. Show this idea through objects and places: ${(s.find && s.find.need) || s.big}. Context: ${s.say}. Do not depict any real or named person; if people are needed use small faceless figures. No text, letters, logos or film posters. Main subject centred in the upper half.`;
+  const prompt = S.plan.kids ? `Cute cheerful cartoon illustration for a children's science video, thick rounded shapes, bright pink, yellow, purple and teal, simple background, friendly and never scary. Show exactly this: ${(s.find && s.find.need) || s.big}. Narration: ${s.say}. Scientifically correct objects and proportions. Original designs only, no existing cartoon characters, no text, letters or numbers. Main subject centred in the upper half.` : `Flat editorial illustration for a Thai entertainment news video, bold simple shapes, hot pink, yellow, deep purple and teal, clearly a drawing and not a photo. Show this idea through objects and places: ${(s.find && s.find.need) || s.big}. Context: ${s.say}. Do not depict any real or named person; if people are needed use small faceless figures. No text, letters, logos or film posters. Main subject centred in the upper half.`;
   const x = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model: artModel, prompt, size: '1024x1024', quality: 'medium', n: 1 }) }); if (!x.ok) throw await apiErr(x, 'GPT');
   const j = await x.json(), b = atob(j.data[0].b64_json), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
   const d = await decode(new Blob([u], { type: 'image/png' }), 'img'); drop(s); s.media = { kind: 'img', ai: true, credit: 'ภาพวาดประกอบโดย AI' }; LIVE.set(s, { ...d, credit: s.media.credit });
@@ -848,7 +889,7 @@ function mediaBox(s, i) {
   const m = LIVE.get(s), d = el('div', { className: 'med' }), c = el('canvas', { className: 'th', width: 168, height: 208 }), x = c.getContext('2d'), src = m && (m.video || m.img), info = el('div');
   if (src) { const w = src.videoWidth || src.width, h = src.videoHeight || src.height, r = Math.max(168 / w, 208 / h); x.drawImage(src, (168 - w * r) / 2, (208 - h * r) * .3, w * r, h * r); } else { x.fillStyle = PAL[i % 4].bg; x.fillRect(0, 0, 168, 208); x.translate(84, 104); x.scale(.3, .3); x.fillStyle = x.strokeStyle = PAL[i % 4].ic; A2 = PAL[i % 4].ic2; ICONS[s.icon](x); }
   const p = el('p'); if (m && s.media.page && /^https:/.test(s.media.page)) p.append((m.video ? 'คลิป ' : 'รูป ') + (s.media.title || '').slice(0, 70) + ' ', el('a', { href: s.media.page, target: '_blank', rel: 'noopener', textContent: 'ดูต้นฉบับ' })); else p.textContent = m ? (s.media.ai ? 'ภาพวาดประกอบโดย AI' : 'ไฟล์ของคุณ') : 'ใช้กราฟิก'; if (m && s.media.tag) p.prepend(el('strong', { textContent: s.media.tag }), el('br'));
-  info.append(p); if (!m && s.find) { const f = el('p'), nw = (S.plan.sources || []).find(x => x.name === s.source && /^https?:/.test(x.url || '')) || (S.plan.sources || []).find(x => /^https?:/.test(x.url || '')); if (nw) f.append(el('a', { href: nw.url, target: '_blank', rel: 'noopener', textContent: 'เปิดข่าวต้นทาง' }), ' '); if (s.find.person) f.append(el('a', { href: 'https://commons.wikimedia.org/w/index.php?ns6=1&search=' + encodeURIComponent(s.find.person), target: '_blank', rel: 'noopener', textContent: 'หารูป ' + s.find.person }), ' '); if (s.find.stock) f.append(el('a', { href: 'https://www.pexels.com/search/videos/' + encodeURIComponent(s.find.stock) + '/', target: '_blank', rel: 'noopener', textContent: 'หาคลิป ' + s.find.stock })); info.append(f); }
+  info.append(p); if (!m && s.find) { const f = el('p'), nw = (S.plan.sources || []).find(x => x.name === s.source && /^https?:/.test(x.url || '')) || (S.plan.sources || []).find(x => /^https?:/.test(x.url || '')); if (nw) f.append(el('a', { href: nw.url, target: '_blank', rel: 'noopener', textContent: 'เปิดที่มา' }), ' '); if (s.find.person) f.append(el('a', { href: 'https://commons.wikimedia.org/w/index.php?ns6=1&search=' + encodeURIComponent(s.find.person), target: '_blank', rel: 'noopener', textContent: 'หารูป ' + s.find.person }), ' '); if (s.find.stock) f.append(el('a', { href: 'https://www.pexels.com/search/videos/' + encodeURIComponent(s.find.stock) + '/', target: '_blank', rel: 'noopener', textContent: 'หาคลิป ' + s.find.stock })); info.append(f); }
   const row = el('div', { className: 'row' }), b = (t, f) => { const q = el('button', { type: 'button', textContent: t }); q.onclick = f; row.append(q); return q; };
   if ((s.cands || []).length > (m ? 1 : 0)) b(m ? 'เปลี่ยนภาพ' : 'ใส่ภาพที่ AI เลือก', async e => { stop(); e.target.disabled = true; e.target.textContent = 'กำลังโหลด…'; await useNext(s, m ? (s.ci || 0) + 1 : s.ci || 0); refresh(); });
   if (!IN_CLAUDE && !S.plan.demo && $('kOai').value.trim()) b('ให้ AI วาด', async e => { stop(); e.target.disabled = true; e.target.textContent = 'กำลังวาด…'; try { await artFor(s); } catch (x) { $('mStat').textContent = 'วาดไม่สำเร็จ: ' + x.message; } refresh(); });
@@ -881,7 +922,7 @@ async function voice() {
   S.voice = out; S.align = al.every(Boolean) && times.length ? times : null;
 }
 $('bMake').onclick = async () => {
-  if (S.busy) return; if (S.plan.demo) { $('vStat').textContent = 'นี่คือบทตัวอย่าง กด "ให้ AI หาข่าว" ก่อน'; return; }
+  if (S.busy) return; if (S.plan.demo) { $('vStat').textContent = 'นี่คือบทตัวอย่าง กด "หาเรื่องมาให้เลือกเอง" ก่อน'; return; }
   if (S.plan.scenes.some(s => s.issue) && !S.okIssue) { S.okIssue = true; $('vStat').textContent = 'ยังมีจุดที่ AI เตือนอยู่ในบท แก้ก่อน หรือกดอีกครั้งถ้าตรวจเองแล้ว'; return; }
   S.okIssue = false; ctx(); S.busy = true; busy('bMake', true);
   try { if (!S.voice) { if (IN_CLAUDE) throw new Error('หน้า claude.ai เรียก ElevenLabs ไม่ได้ กด "ใส่ไฟล์เสียงเอง" แทน'); await voice(); build(); } $('vStat').textContent = `เสียงพร้อม ยาว ${fmt(S.dur)} กำลังตัดต่อ อย่าเพิ่งปิดหน้านี้`; if (innerWidth <= 900) cv.scrollIntoView({ behavior: 'smooth' }); await doExport(); $('vStat').textContent = S.blob ? 'คลิปเสร็จแล้ว' : 'เสียงพร้อมแล้ว แต่สร้างไฟล์ไม่สำเร็จ ลองกดสร้างไฟล์ MP4 อีกครั้ง'; }
@@ -895,9 +936,9 @@ $('music').onchange = () => { stop(); build(); }; $('chan').oninput = () => { st
 
 /* ---------- export ---------- */
 async function doExport() {
-  stop(); $('bExport').disabled = $('bSave').disabled = true; $('outVid').style.display = 'none'; S.blob = null; const R = +$('res').value; S.filename = 'entertainment_news.mp4';
+  stop(); $('bExport').disabled = $('bSave').disabled = true; $('outVid').style.display = 'none'; S.blob = null; const R = +$('res').value; S.filename = 'fun_clip.mp4';
   try {
-    await document.fonts.load('800 60px Kanit', 'ข่าว'); let b = null;
+    await document.fonts.load('800 60px Kanit', 'ข่าว'); await document.fonts.load('700 60px Mali', 'ข่าว'); let b = null;
     S.mode = 'off'; if (window.VideoEncoder && window.Mp4Muxer) try { b = await exportWebCodecs(1, R); } catch (e) { console.warn('webcodecs', e && e.message); }
     if (!b) { S.mode = 'run'; b = await exportRealtime(1, R); }
     S.blob = b; $('prog').style.width = '100%'; $('eStat').textContent = `เสร็จแล้ว ${(b.size / 1048576).toFixed(1)} MB ยาว ${fmt(S.dur)}`;
@@ -916,7 +957,7 @@ $('bSave').onclick = async () => {
 $('bCopy').onclick = async () => { try { await navigator.clipboard.writeText($('cap').value); $('bCopy').textContent = 'คัดลอกแล้ว'; } catch (e) { $('cap').select(); } setTimeout(() => $('bCopy').textContent = 'คัดลอกแคปชั่น', 1500); };
 
 /* ---------- one button ---------- */
-const STEPS = ['หาข่าว', 'เขียนบท', 'ตรวจและแก้', 'พากย์เสียง', 'ตัดต่อ'];
+const STEPS = ['หาเรื่อง', 'เขียนบท', 'ตรวจและแก้', 'พากย์เสียง', 'ตัดต่อ'];
 function step(n) { $('steps').hidden = false; $('steps').replaceChildren(...STEPS.map((t, i) => el('li', { textContent: t, className: i < n ? 'ok' : i === n ? 'on' : '' }))); if (S.halt) throw new Error('หยุดตามที่กดแล้ว ทำต่อเองจากขั้นนี้ได้'); }
 $('bStop').onclick = () => { S.halt = true; $('aStat').textContent = 'จะหยุดเมื่อขั้นนี้เสร็จ'; };
 $('bAuto').onclick = async () => {
@@ -925,11 +966,11 @@ $('bAuto').onclick = async () => {
   S.auto = true; S.halt = false; ctx(); const off = ['bAuto', 'bFind', 'bWrite', 'bCheck', 'bMake', 'bMedia', 'bAdd']; busy('bAuto', true); $('bStop').hidden = false;
   try { lock = await navigator.wakeLock.request('screen'); } catch (e) { }
   try {
-    step(0); say('กำลังหาข่าวเด่น'); if (!await $('bFind').onclick()) throw new Error($('fStat').textContent); if (!S.news.length) throw new Error($('fStat').textContent);
-    const real = n => (n.sources || []).filter(x => x && S.links.has(norm(x.url))).length, best = S.news.map((n, i) => ({ i, k: Math.min(2, real(n)), p: Math.min(4, (n.photos || []).length) })).filter(x => x.k).sort((a, b) => b.k - a.k || b.p - a.p || a.i - b.i)[0];
+    step(0); say('กำลังหาเรื่อง'); if (!await $('bFind').onclick()) throw new Error($('fStat').textContent); if (!S.news.length) throw new Error($('fStat').textContent);
+    const real = n => (n.sources || []).filter(x => x && S.links.has(norm(x.url))).length, best = S.news.map((n, i) => ({ i, k: Math.min(2, real(n)), p: Math.min(4, (n.photos || []).length) })).filter(x => x.k || KID()).sort((a, b) => b.k - a.k || b.p - a.p || a.i - b.i)[0];
     if (!best) throw new Error('ลิงก์ข่าวที่ได้ยืนยันไม่ได้ เลือกข่าวเองจากรายการด้านล่าง');
     S.news.forEach((_, i) => $('n' + i).checked = i === best.i); const head = S.news[best.i].headline;
-    step(1); say('ทำข่าว: ' + head); if (!await $('bWrite').onclick()) throw new Error($('wStat').textContent);
+    step(1); say('ทำเรื่อง: ' + head); if (!await $('bWrite').onclick()) throw new Error($('wStat').textContent);
     step(2); const P = S.plan;
     for (let k = 0; k < 2 && P.checked && P.scenes.some(s => s.issue); k++) { say('AI กำลังแก้จุดที่ผิดและตรวจซ้ำ'); P.scenes.forEach(s => { if (s.issue && s.issue.fix) applyFix(s); }); renderScenes(); dirty(true); await check(); }
     if (!P.checked) throw new Error('ตรวจข้อเท็จจริงไม่สำเร็จ จึงยังไม่ทำเสียง กดตรวจอีกรอบแล้วอนุมัติเอง');
@@ -950,22 +991,30 @@ $('bAuto').onclick = async () => {
 if (!IN_CLAUDE) sortKeys();
 $('eng').value = store.get('ens_eng') || (!$('kOai').value && $('kAnt').value ? 'claude' : 'gpt');
 const modeText = () => { $('mode').textContent = IN_CLAUDE ? 'ใช้ Claude ในหน้านี้' : $('eng').value === 'claude' ? 'ใช้ Claude ผ่าน API' : 'ใช้ GPT ผ่าน API'; };
+{ const box = $('modes'); Object.entries(MODES).forEach(([k, m]) => { const p = PAL[m.c], c = el('canvas', { width: 104, height: 104 }), x = c.getContext('2d'); x.translate(52, 52); x.scale(.23, .23); x.fillStyle = x.strokeStyle = p.ic; A2 = p.ic2; ICONS[m.icon](x); const i = el('input', { type: 'radio', name: 'mode', id: 'm-' + k, value: k }), l = el('label', {}, i, c, m.name); l.style.cssText = `--c:${p.bg};--t:${p.fg}`; i.onchange = () => setMode(k, true); box.append(l); }); }
+function setMode(k, user) {
+  MODE = MODES[k] ? k : 'exp'; $('m-' + MODE).checked = true; const kid = KID(); document.querySelectorAll('[data-news]').forEach(e => e.hidden = kid); $('picRow').hidden = kid || IN_CLAUDE; $('q').placeholder = MODES[MODE].hint;
+  if (user) { store.set('ens_mode', MODE); $('tone').selectedIndex = kid ? 0 : 1; const c = $('chan'); if (['ข่าวบันเทิง', 'คลิปสนุก', ''].includes(c.value.trim())) { c.value = kid ? 'คลิปสนุก' : 'ข่าวบันเทิง'; draw(); } if (S.all && S.allMode !== MODE) { S.all = S.news = []; renderNews(); $('fStat').textContent = ''; } }
+}
 $('eng').onchange = () => { store.set('ens_eng', $('eng').value); modeText(); keyState(); }; modeText();
 if (IN_CLAUDE) document.querySelectorAll('#api input,#api select,#api button').forEach(e => e.disabled = true);
 keyState();
 if (IN_CLAUDE) $('picRow').hidden = true; else $('onlyPic').checked = store.get('ens_pic') !== '0';
 $('aiArt').checked = store.get('ens_art') === '1'; $('aiArt').onchange = () => store.set('ens_art', $('aiArt').checked ? '1' : '0');
 if (store.get('ens_chan')) $('chan').value = store.get('ens_chan');
+setMode(store.get('ens_mode') || 'exp');
 if (IN_CLAUDE) { $('bMake').textContent = 'อนุมัติบท แล้วทำคลิป'; $('vNote').textContent = 'บน claude.ai หน้าเว็บเรียก ElevenLabs ไม่ได้ ให้คัดลอกบทไปทำเสียงที่ ElevenLabs แล้วกด "ใส่ไฟล์เสียงเอง"'; const b = el('button', { type: 'button', textContent: 'คัดลอกบทพากย์' }); b.onclick = async () => { try { await navigator.clipboard.writeText(S.plan.scenes.map(s => s.say).join('\n')); b.textContent = 'คัดลอกแล้ว'; } catch (e) { b.textContent = 'คัดลอกไม่ได้'; } setTimeout(() => b.textContent = 'คัดลอกบทพากย์', 1500); }; $('vNote').after(b); }
-const DEMO = { demo: true, scenes: [
-  { type: 'headline', icon: 'film', say: 'ดาวตกที่บางรัก หนังรักไซไฟฟอร์มใหญ่ ประกาศวันฉายแล้ว', big: 'ดาวตกที่บางรัก เคาะวันฉาย', sub: 'หนังรักไซไฟเรื่องสมมติ' },
-  { type: 'number', icon: 'ticket', value: '120 ล้าน', say: 'ทีมงานเปิดเผยว่า ใช้ทุนสร้างหนึ่งร้อยยี่สิบล้านบาท', big: 'ทุนสร้างทั้งเรื่อง' },
-  { type: 'list', icon: 'calendar', items: ['ตัวอย่างแรก 14 ก.พ.', 'รอบสื่อ 1 เม.ย.', 'เข้าโรง 9 เม.ย.'], say: 'ตัวอย่างแรกมาวันวาเลนไทน์ รอบสื่อต้นเมษายน แล้วเข้าโรงวันที่เก้า', big: 'สามวันที่ต้องจด' },
-  { type: 'ask', icon: 'chat', say: 'ใครจะไปดูรอบแรก คอมเมนต์บอกกันได้เลย', big: 'รอบแรก ใครไปบ้าง' }].map(clean) };
+const DEMO = { demo: true, kids: true, scenes: [
+  { type: 'headline', icon: 'flask', say: 'ไข่ดิบลอยน้ำได้ยังไง มาลองกันเลย', big: 'ไข่ลอยน้ำได้!', sub: 'ทดลองง่าย ๆ ในครัว' },
+  { type: 'list', icon: 'drop', items: ['แก้วน้ำ 2 ใบ', 'เกลือแกง', 'ไข่ดิบ 2 ฟอง'], say: 'ชวนผู้ใหญ่มาช่วย แล้วเตรียมแก้วน้ำสองใบ เกลือ กับไข่ดิบ', big: 'เตรียมของ' },
+  { type: 'number', icon: 'drop', value: 'ขั้นที่ 1', say: 'แก้วแรกใส่น้ำเปล่า หย่อนไข่ลงไป ไข่จมดิ่งเลย', big: 'น้ำเปล่า ไข่จม' },
+  { type: 'number', icon: 'star', value: 'ขั้นที่ 2', say: 'อีกแก้วคนเกลือลงไปหลายช้อน แล้วหย่อนไข่ คราวนี้ลอยแล้ว', big: 'น้ำเกลือ ไข่ลอย' },
+  { type: 'headline', icon: 'bulb', say: 'น้ำเกลือหนาแน่นกว่าไข่ เลยดันไข่ให้ลอยขึ้นมา', big: 'เพราะน้ำเกลือหนาแน่นกว่า', sub: 'เสร็จแล้วอย่าลืมล้างมือ' },
+  { type: 'ask', icon: 'question', say: 'แล้วถ้าใช้มะนาวแทนไข่ จะลอยหรือจมนะ', big: 'มะนาวล่ะ ลอยไหม?' }].map(clean) };
 let start = DEMO; try { const p = JSON.parse(store.get('ens_plan')); if (p && p.scenes && p.scenes.length) start = p; } catch (e) { }
 setPlan(start); S.t = 1.5; draw(); view();
 if (!start.demo && !IN_CLAUDE) (async () => { for (const s of start.scenes) if (s.media && s.media.url && !LIVE.has(s)) try { await loadMedia(s, s.media); } catch (e) { } if (S.plan === start) refresh(); })();
-(document.fonts ? Promise.all(['500', '700', '800'].map(w => document.fonts.load(w + ' 60px Kanit', 'ข่าว A1'))) : Promise.resolve()).then(() => { build(); }).catch(() => { });
+(document.fonts ? Promise.all(['500', '700', '800'].map(w => document.fonts.load(w + ' 60px Kanit', 'ข่าว A1')).concat(document.fonts.load('700 60px Mali', 'ข่าว A1'))) : Promise.resolve()).then(() => { build(); }).catch(() => { });
 window.__app = { S, draw, LIVE };
 }
 </script>
