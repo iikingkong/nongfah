@@ -102,7 +102,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 <div class="row"><button id="bCheck">ให้ AI ตรวจข้อเท็จจริงอีกรอบ</button><button id="bAdd">เพิ่มฉาก</button></div>
 <div class="row" style="margin-top:14px"><button class="go" id="bMedia">ให้ AI หารูปและคลิปใส่ทุกฉาก</button></div>
 <p class="st" id="mStat" role="status"></p>
-<p class="mut">รูปคนและสถานที่จาก <a href="https://commons.wikimedia.org" target="_blank" rel="noopener" style="color:inherit">Wikimedia Commons</a> คลิปประกอบจาก <a href="https://www.pexels.com" target="_blank" rel="noopener" style="color:inherit">Pexels</a> ตรวจว่ารูปตรงคนก่อนอนุมัติ</p>
+<p class="mut">รูปคนและสถานที่จาก <a href="https://commons.wikimedia.org" target="_blank" rel="noopener" style="color:inherit">Wikimedia Commons</a> คลิปประกอบจาก <a href="https://pixabay.com" target="_blank" rel="noopener" style="color:inherit">Pixabay</a> และ <a href="https://www.pexels.com" target="_blank" rel="noopener" style="color:inherit">Pexels</a> ตรวจว่ารูปตรงคนก่อนอนุมัติ</p>
 <input type="file" id="one" accept="image/*,video/*" hidden>
 </section>
 <section aria-labelledby="h-v">
@@ -165,9 +165,12 @@ aside{position:sticky;top:16px;display:grid;gap:12px}
 <section class="svc" id="c-kEl"><div class="hd"><h3>ElevenLabs</h3><span class="ck" id="s-kEl">ยังไม่ได้ใส่</span></div><p>เสียงพากย์</p>
 <label class="f" for="kEl">API key</label><div class="kr"><input id="kEl" type="password" placeholder="sk_…" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-show="kEl">แสดง</button></div>
 <div class="row"><button type="button" class="go" data-test="kEl">บันทึกและทดสอบ</button><button type="button" data-del="kEl">ลบ key</button><a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">ขอ key</a></div><p class="st" id="r-kEl" role="status"></p><div class="grid"><label class="f">เสียงจากบัญชีของคุณ<select id="voices"><option value="">กดทดสอบเพื่อโหลดรายชื่อ</option></select></label><label class="f">Voice ID<input id="vEl" value="pNInz6obpgDQGcFmaJgB" autocomplete="off"></label><label class="f">รุ่นเสียง<input id="mEl" value="eleven_v3" autocomplete="off"></label></div></section>
-<section class="svc" id="c-kPx"><div class="hd"><h3>Pexels</h3><span class="ck" id="s-kPx">ยังไม่ได้ใส่</span></div><p>คลิปและภาพประกอบ ไม่ใส่ก็ทำคลิปได้</p>
+<section class="svc" id="c-kPb"><div class="hd"><h3>Pixabay</h3><span class="ck" id="s-kPb">ยังไม่ได้ใส่</span></div><p>คลิปและภาพประกอบ ไม่ใส่ก็ทำคลิปได้</p>
+<label class="f" for="kPb">API key</label><div class="kr"><input id="kPb" type="password" placeholder="ตัวเลข-ตัวอักษร" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-show="kPb">แสดง</button></div>
+<div class="row"><button type="button" class="go" data-test="kPb">บันทึกและทดสอบ</button><button type="button" data-del="kPb">ลบ key</button><a href="https://pixabay.com/api/docs/#api_search_videos" target="_blank" rel="noopener">ขอ key ฟรี</a></div><p class="st" id="r-kPb" role="status"></p></section>
+<section class="svc" id="c-kPx"><div class="hd"><h3>Pexels</h3><span class="ck" id="s-kPx">ยังไม่ได้ใส่</span></div><p>คลังคลิปอีกแห่ง ตอนนี้ Pexels หยุดออก key ใหม่ ใส่เฉพาะถ้ามี key อยู่แล้ว</p>
 <label class="f" for="kPx">API key</label><div class="kr"><input id="kPx" type="password" placeholder="key จาก Pexels" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-show="kPx">แสดง</button></div>
-<div class="row"><button type="button" class="go" data-test="kPx">บันทึกและทดสอบ</button><button type="button" data-del="kPx">ลบ key</button><a href="https://www.pexels.com/api/" target="_blank" rel="noopener">ขอ key ฟรี</a></div><p class="st" id="r-kPx" role="status"></p></section>
+<div class="row"><button type="button" class="go" data-test="kPx">บันทึกและทดสอบ</button><button type="button" data-del="kPx">ลบ key</button><a href="https://www.pexels.com/api/" target="_blank" rel="noopener">ดูหน้า API</a></div><p class="st" id="r-kPx" role="status"></p></section>
 </div>
 <p class="mut">key เก็บในเบราว์เซอร์เครื่องนี้และส่งตรงไปที่บริการนั้น ๆ เท่านั้น ใช้ร่วมกับ Doodle Clip Studio บนเว็บเดียวกัน ถ้าลบที่นี่ ที่นั่นก็หายด้วย อย่าใส่ key บนเครื่องของคนอื่น และตั้งวงเงินใช้จ่ายไว้ที่ OpenAI กับ Anthropic</p>
 </div>
@@ -509,7 +512,7 @@ async function pickClaude(key) {
 }
 
 /* ---------- API page ---------- */
-const KEYS = ['kOai', 'kAnt', 'kEl', 'kPx'], LOOK = { kOai: [/^sk-(?!ant)/, 'key ของ OpenAI ขึ้นต้นด้วย sk-'], kAnt: [/^sk-ant-/, 'key ของ Anthropic ขึ้นต้นด้วย sk-ant-'], kEl: [/^sk_/, 'key ของ ElevenLabs ขึ้นต้นด้วย sk_ ตัวที่ใส่อาจเป็น Key ID'], kPx: [/^\S{20,}$/, 'key ของ Pexels สั้นเกินไป ลองคัดลอกใหม่'] };
+const KEYS = ['kOai', 'kAnt', 'kEl', 'kPb', 'kPx'], LOOK = { kOai: [/^sk-(?!ant)/, 'key ของ OpenAI ขึ้นต้นด้วย sk-'], kAnt: [/^sk-ant-/, 'key ของ Anthropic ขึ้นต้นด้วย sk-ant-'], kEl: [/^sk_/, 'key ของ ElevenLabs ขึ้นต้นด้วย sk_ ตัวที่ใส่อาจเป็น Key ID'], kPb: [/^\d+-[0-9a-f]{16,}$/i, 'key ของ Pixabay เป็นตัวเลข ตามด้วยขีด แล้วเป็นตัวอักษรยาว ๆ คัดลอกให้ครบ'], kPx: [/^\S{20,}$/, 'key ของ Pexels สั้นเกินไป ลองคัดลอกใหม่'] };
 const TESTED = {};
 function openKeys(id) { location.hash = 'api'; view(); const c = $('c-' + id); if (c) { c.scrollIntoView({ block: 'start' }); $(id).focus({ preventScroll: true }); } }
 function view() { const on = location.hash === '#api'; if (on === !$('api').hidden) return; if (on) stop(); $('api').hidden = !on; $('work').hidden = on; $('goApi').hidden = on; scrollTo(0, 0); if (on) $('h-api').focus({ preventScroll: true }); else draw(); }
@@ -518,7 +521,7 @@ function keyState() {
   if (IN_CLAUDE) { $('need').textContent = 'หน้านี้เปิดบน claude.ai ซึ่งเรียก API ภายนอกไม่ได้ จึงปิดช่องใส่ key ไว้ ใช้ Claude หาข่าวและเขียนบทได้เลยโดยไม่ต้องมี key ช่องเหล่านี้จะใช้ได้เมื่อเปิดแอปจากเว็บของคุณเอง'; KEYS.forEach(k => { $('s-' + k).textContent = 'ใช้บนเว็บของคุณ'; }); return; }
   KEYS.forEach(k => { const v = $(k).value.trim(), t = TESTED[k], e = $('s-' + k), st = !v ? '' : t && t.v === v ? (t.ok ? 'ok' : 'bad2') : 'set'; e.className = 'ck ' + st; e.textContent = !v ? 'ยังไม่ได้ใส่' : st === 'ok' ? 'ใช้ได้' : st === 'bad2' ? 'ใช้ไม่ได้' : 'ใส่แล้ว ยังไม่ทดสอบ'; });
   const ai = $('eng').value === 'claude' ? 'kAnt' : 'kOai', nm = { kOai: 'OpenAI', kAnt: 'Anthropic', kEl: 'ElevenLabs' }, miss = [ai, 'kEl'].filter(k => !$(k).value.trim() || (TESTED[k] && TESTED[k].v === $(k).value.trim() && !TESTED[k].ok)).map(k => nm[k]);
-  $('need').textContent = miss.length ? 'ยังต้องใส่ key ที่ใช้ได้ของ ' + miss.join(' และ ') + ' ก่อนทำคลิปอัตโนมัติ' : 'key ที่จำเป็นครบแล้ว' + ($('kPx').value.trim() ? '' : ' ใส่ Pexels เพิ่มถ้าอยากได้คลิปประกอบ');
+  $('need').textContent = miss.length ? 'ยังต้องใส่ key ที่ใช้ได้ของ ' + miss.join(' และ ') + ' ก่อนทำคลิปอัตโนมัติ' : 'key ที่จำเป็นครบแล้ว' + ($('kPb').value.trim() || $('kPx').value.trim() ? '' : ' ใส่ Pixabay เพิ่มถ้าอยากได้คลิปประกอบ');
   $('goApi').textContent = miss.length ? 'ตั้งค่า API (ยังไม่ครบ)' : 'ตั้งค่า API';
 }
 const PING = {
@@ -529,6 +532,12 @@ const PING = {
     $('voices').replaceChildren(el('option', { value: '', textContent: `เลือกจาก ${l.length} เสียง` }), ...l.map(v => el('option', { value: v.voice_id, textContent: v.name, selected: v.voice_id === cur })));
     let q = ''; try { const u = await jget('https://api.elevenlabs.io/v1/user/subscription', { 'xi-api-key': k }); if (u.character_limit) q = ` เหลือ ${Math.max(0, u.character_limit - u.character_count).toLocaleString('en-US')} เครดิต`; } catch (e) { }
     return 'เชื่อมต่อได้' + q;
+  },
+  async kPb(k) {
+    const reach = u => fetch(u).then(x => { x.body && x.body.cancel(); return true; }, () => false);
+    let j; try { j = await jget('https://pixabay.com/api/videos/?per_page=3&safesearch=true&q=stage&key=' + encodeURIComponent(k)); } catch (e) { if (e.status === 400) e.status = 401; throw e; }
+    const h = (j.hits || [])[0]; if (h && !await reach(h.videos.tiny.url)) return 'key ใช้ได้ แต่เบราว์เซอร์โหลดไฟล์คลิปจาก Pixabay ไม่ได้ แคปหน้านี้ส่งให้ Claude ดู';
+    return 'เชื่อมต่อได้ และโหลดไฟล์คลิปได้';
   },
   async kPx(k) { await jget('https://api.pexels.com/v1/search?query=stage&per_page=1', { Authorization: k }); return 'เชื่อมต่อได้'; }
 };
@@ -678,7 +687,8 @@ $('bAdd').onclick = () => { S.plan.scenes.push(clean({ say: 'พิมพ์บ�
 const jget = async (u, h) => { const c = new AbortController(), to = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { headers: h || {}, signal: c.signal }); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return await r.json(); } finally { clearTimeout(to); } };
 const plain = h => (new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
 async function commons(q) {
-  const j = await jget('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=1280');
+  const go = () => jget('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=1280');
+  let j = await go(); for (let n = 1; j.error && n < 4; n++) { await new Promise(r => setTimeout(r, n * 2500)); j = await go(); } if (j.error) throw new Error('Wikimedia ไม่ว่าง');
   return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).map(p => { const x = (p.imageinfo || [])[0], m = (x && x.extmetadata) || {}, g = k => plain(m[k] && m[k].value); if (!x || !/jpeg|png|webp/.test(x.mime) || Math.min(x.width, x.height) < 400 || !g('LicenseShortName')) return null; return { kind: 'img', from: 'commons', url: x.thumburl || x.url, page: x.descriptionurl, title: p.title.replace(/^File:/, ''), desc: g('ImageDescription').slice(0, 220), date: g('DateTimeOriginal').slice(0, 30), credit: `ภาพ: ${(g('Artist') || 'ไม่ระบุชื่อ').slice(0, 40)} / ${g('LicenseShortName')} (ครอปภาพ)` }; }).filter(Boolean);
 }
 async function pexels(q) {
@@ -688,6 +698,16 @@ async function pexels(q) {
   const vs = v.status === 'fulfilled' ? (v.value.videos || []).map(x => { const f = (x.video_files || []).filter(a => a.file_type === 'video/mp4' && Math.min(a.width, a.height) >= 540).sort((a, b) => a.width * a.height - b.width * b.height)[0]; return f && x.duration >= 3 && x.duration <= 60 ? { kind: 'vid', from: 'pexels', url: f.link, page: x.url, title: String(x.url).split('/').filter(Boolean).pop(), desc: `video ${x.duration}s`, credit: `ภาพประกอบ: ${(x.user && x.user.name) || ''} / Pexels`, thumb: x.image } : null; }).filter(Boolean) : [];
   const ps = p.status === 'fulfilled' ? (p.value.photos || []).map(x => ({ kind: 'img', from: 'pexels', url: x.src.large2x, page: x.url, title: x.alt || '', desc: 'stock photo', credit: `ภาพประกอบ: ${x.photographer} / Pexels` })) : [];
   return [...vs, ...ps];
+}
+async function pixabay(q) {
+  const key = $('kPb').value.trim(); if (!key) return []; const day = 864e5; let c = {}; try { c = JSON.parse(store.get('ens_pb')) || {}; } catch (e) { }
+  for (const k in c) if (Date.now() - c[k].t > day) delete c[k]; if (c[q]) return c[q].l; // Pixabay asks for searches to be cached for a day
+  const u = p => `https://pixabay.com/api/${p}?key=${encodeURIComponent(key)}&safesearch=true&q=${encodeURIComponent(q.slice(0, 100))}`;
+  const [v, p] = await Promise.allSettled([jget(u('videos/') + '&per_page=6&video_type=film'), jget(u('') + '&per_page=3&image_type=photo')]);
+  if (v.status === 'rejected') { if (v.reason.status === 400 || v.reason.status === 401) throw new Error('Pixabay key ไม่ถูกต้อง'); throw v.reason; }
+  const l = (v.value.hits || []).map(x => { const f = ['tiny', 'small', 'medium'].map(n => x.videos[n]).filter(a => a && a.url && a.size < 4e7), g = f.find(a => Math.min(a.width, a.height) >= 700) || f.pop(); return g && x.duration >= 3 && x.duration <= 60 ? { kind: 'vid', from: 'pixabay', url: g.url, page: x.pageURL, title: x.tags || '', desc: `video ${x.duration}s`, credit: `ภาพประกอบ: ${x.user} / Pixabay` } : null; }).filter(Boolean);
+  if (p.status === 'fulfilled') l.push(...(p.value.hits || []).map(x => ({ kind: 'img', from: 'pixabay', url: x.largeImageURL, page: x.pageURL, title: x.tags || '', desc: 'stock photo', credit: `ภาพประกอบ: ${x.user} / Pixabay` })));
+  c[q] = { t: Date.now(), l }; store.set('ens_pb', JSON.stringify(c)); return l;
 }
 async function decode(blob, kind) {
   if (kind === 'img') return { img: await createImageBitmap(blob) };
@@ -718,14 +738,15 @@ person_th = ชื่อเดียวกันภาษาไทย
 stock = คำค้นคลิปประกอบภาษาอังกฤษ 2-4 คำ เป็นสิ่งของ สถานที่ หรือบรรยากาศ เช่น "cinema audience", "concert stage lights" ถ้าฉากพูดถึงข้อพิพาท คดี หรือเรื่องลบ ห้ามใช้คำที่จะได้ภาพหน้าคน ให้แต่ละฉากไม่ซ้ำกัน
 รูปแบบ: {"scenes":[{"scene":1,"person":"","person_th":"","stock":""}]}`, false);
   const Q = P.scenes.map((_, i) => (q.scenes || []).find(x => +x.scene === i + 1) || {});
-  if (IN_CLAUDE) { P.scenes.forEach((s, i) => s.find = { person: String(Q[i].person || ''), stock: String(Q[i].stock || '') }); refresh(); return 'หน้า claude.ai ดึงไฟล์จากคลังภาพไม่ได้ AI เตรียมลิงก์ค้นไว้ให้ในแต่ละฉากแล้ว โหลดไฟล์ที่ชอบแล้วกด "ใส่เอง"'; }
+  P.scenes.forEach((s, i) => s.find = { person: String(Q[i].person || ''), stock: String(Q[i].stock || '') });
+  if (IN_CLAUDE) { refresh(); return 'หน้า claude.ai ดึงไฟล์จากคลังภาพไม่ได้ AI เตรียมลิงก์ค้นไว้ให้ในแต่ละฉากแล้ว โหลดไฟล์ที่ชอบแล้วกด "ใส่เอง"'; }
   const memo = {}, get = (f, x) => { x = String(x || '').trim(); if (!x) return Promise.resolve([]); const k = f.name + x; return memo[k] = memo[k] || f(x); };
   let warn = '';
   for (let i = 0; i < Q.length; i++) {
     say(`กำลังค้นคลังภาพ ฉาก ${i + 1}/${Q.length}`);
-    const [a, b, c] = await Promise.all([get(commons, Q[i].person), get(commons, Q[i].person_th), get(pexels, Q[i].stock)].map(p => p.catch(e => { warn = /key/.test(e.message) ? e.message : warn || 'บางคลังภาพตอบไม่สำเร็จ'; return []; })));
-    let l = [...a.slice(0, 6), ...b.slice(0, 4), ...c]; if (!c.length) l.push(...(await get(commons, Q[i].stock).catch(() => [])).slice(0, 4));
-    const had = new Set(); Q[i].l = l.filter(x => !had.has(x.url) && had.add(x.url)).slice(0, 16);
+    const [a, b, c1, c2] = await Promise.all([get(commons, Q[i].person), get(commons, Q[i].person_th), get(pixabay, Q[i].stock), get(pexels, Q[i].stock)].map(p => p.catch(e => { warn = /key/.test(e.message) ? e.message : warn || 'บางคลังภาพตอบไม่สำเร็จ'; return []; })));
+    const c = [...c1.slice(0, 7), ...c2.slice(0, 5)]; let l = [...a.slice(0, 6), ...b.slice(0, 4), ...c]; if (!c.length) l.push(...(await get(commons, Q[i].stock).catch(() => [])).slice(0, 4));
+    const had = new Set(); Q[i].l = l.filter(x => !had.has(x.url) && had.add(x.url)).slice(0, 20);
   }
   if (P !== S.plan) return ''; if (!Q.some(x => x.l.length)) throw new Error(warn || 'ไม่พบภาพที่ใช้ได้');
   say('AI กำลังเลือกภาพที่ตรงกับแต่ละฉาก');
@@ -744,7 +765,7 @@ ${JSON.stringify(Q.map((x, i) => ({ scene: i + 1, say: P.scenes[i].say, person: 
     say(`กำลังใส่ภาพ ฉาก ${i + 1}/${Q.length}`); drop(s); delete s.media;
     if (await useNext(s, 0)) { ok++; used.add(s.media.url); draw(); }
   }
-  refresh(); return `ใส่ภาพแล้ว ${ok} จาก ${Q.length} ฉาก ฉากที่ไม่มีภาพใช้กราฟิกแทน${$('kPx').value.trim() ? '' : ' ใส่ Pexels key จะได้คลิปวิดีโอด้วย'}${warn ? ' (' + warn + ')' : ''}`;
+  refresh(); return `ใส่ภาพแล้ว ${ok} จาก ${Q.length} ฉาก ฉากที่ไม่มีภาพใช้กราฟิกแทน${$('kPb').value.trim() || $('kPx').value.trim() ? '' : ' ใส่ Pixabay key จะได้คลิปวิดีโอด้วย'}${warn ? ' (' + warn + ')' : ''}`;
 }
 $('bMedia').onclick = async () => { if (S.busy) return; stop(); busy('bMedia', true); busy('bMake', true); try { $('mStat').textContent = await findMedia(t => $('mStat').textContent = t); } catch (e) { $('mStat').textContent = 'ไม่สำเร็จ: ' + (e.message || e); } busy('bMedia', false); busy('bMake', false); };
 async function ownFile(s, f) { const kind = /^video/.test(f.type) || /\.(mov|mp4|m4v|webm)$/i.test(f.name) ? 'vid' : 'img', d = await decode(f, kind); drop(s); s.media = { kind, own: true, credit: 'ภาพ: ' + ($('chan').value.trim() || 'ของช่อง') }; LIVE.set(s, { ...d, credit: s.media.credit }); }
@@ -850,7 +871,7 @@ $('bAuto').onclick = async () => {
 };
 
 /* ---------- start ---------- */
-['kOai', 'kAnt', 'kEl', 'kPx', 'mGpt', 'mAnt', 'vEl', 'mEl'].forEach(id => { const v = IN_CLAUDE ? '' : store.get('dcs_' + id); if (v) $(id).value = v; $(id).addEventListener('change', () => { store.set('dcs_' + id, $(id).value.trim()); keyState(); }); });
+['kOai', 'kAnt', 'kEl', 'kPb', 'kPx', 'mGpt', 'mAnt', 'vEl', 'mEl'].forEach(id => { const v = IN_CLAUDE ? '' : store.get('dcs_' + id); if (v) $(id).value = v; $(id).addEventListener('change', () => { store.set('dcs_' + id, $(id).value.trim()); keyState(); }); });
 $('eng').value = store.get('ens_eng') || (!$('kOai').value && $('kAnt').value ? 'claude' : 'gpt');
 const modeText = () => { $('mode').textContent = IN_CLAUDE ? 'ใช้ Claude ในหน้านี้' : $('eng').value === 'claude' ? 'ใช้ Claude ผ่าน API' : 'ใช้ GPT ผ่าน API'; };
 $('eng').onchange = () => { store.set('ens_eng', $('eng').value); modeText(); keyState(); }; modeText();
