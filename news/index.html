@@ -101,6 +101,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 <div id="scenes"></div>
 <div class="row"><button id="bCheck">ให้ AI ตรวจข้อเท็จจริงอีกรอบ</button><button id="bAdd">เพิ่มฉาก</button></div>
 <div class="row" style="margin-top:14px"><button class="go" id="bMedia">ให้ AI หารูปและคลิปใส่ทุกฉาก</button></div>
+<p class="row" style="margin:10px 0 0"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="aiArt" style="width:22px;height:22px;flex:none;accent-color:var(--pink)"> ฉากที่ไม่มีภาพตรง ให้ GPT วาดภาพประกอบ (เสียค่า OpenAI เพิ่ม)</label></p>
 <p class="st" id="mStat" role="status"></p>
 <p class="mut">รูปคนและสถานที่จาก <a href="https://commons.wikimedia.org" target="_blank" rel="noopener" style="color:inherit">Wikimedia Commons</a> คลิปประกอบจาก <a href="https://pixabay.com" target="_blank" rel="noopener" style="color:inherit">Pixabay</a> และ <a href="https://www.pexels.com" target="_blank" rel="noopener" style="color:inherit">Pexels</a> ตรวจว่ารูปตรงคนก่อนอนุมัติ</p>
 <input type="file" id="one" accept="image/*,video/*" hidden>
@@ -559,18 +560,20 @@ $('voices').onchange = () => { if ($('voices').value) { $('vEl').value = $('voic
 const norm = u => { try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + decodeURIComponent(x.pathname).replace(/\/$/, ''); } catch (e) { return ''; } };
 const seen = u => { const n = norm(u); if (n) S.links.add(n); };
 async function apiErr(r, who) { let m = ''; try { const j = await r.json(); m = (j.error && j.error.message) || ''; } catch (e) { } const e = new Error(`${who} ${r.status}${r.status === 401 ? ' key ไม่ถูกต้อง' : r.status === 429 ? ' เกินโควตาหรือเครดิตหมด' : ''} ${m}`); e.status = r.status; e.msg = m; return e; }
-async function askGPT(prompt, web) {
+async function askGPT(prompt, web, pics) {
+  const input = pics && pics.length ? [{ role: 'user', content: [{ type: 'input_text', text: prompt }, ...pics.flatMap(p => [{ type: 'input_text', text: p.label }, { type: 'input_image', image_url: p.data, detail: 'low' }])] }] : prompt;
   const key = $('kOai').value.trim(); if (!key) { openKeys('kOai'); throw new Error('ยังไม่ได้ใส่ OpenAI key'); }
-  const go = async (model, inc) => { const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, input: prompt, ...(web ? { tools: [{ type: 'web_search', user_location: { type: 'approximate', country: 'TH', timezone: 'Asia/Bangkok' } }], ...(inc ? { include: ['web_search_call.action.sources'] } : {}) } : {}) }) }); if (!r.ok) throw await apiErr(r, 'GPT'); return r.json(); };
+  const go = async (model, inc) => { const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, input, ...(web ? { tools: [{ type: 'web_search', user_location: { type: 'approximate', country: 'TH', timezone: 'Asia/Bangkok' } }], ...(inc ? { include: ['web_search_call.action.sources'] } : {}) } : {}) }) }); if (!r.ok) throw await apiErr(r, 'GPT'); return r.json(); };
   let model = $('mGpt').value.trim() || await pickModel(key) || 'gpt-5.5', j;
   try { j = await go(model, true); }
   catch (e) { if (e.status === 400 && /include/i.test(e.msg)) j = await go(model, false); else if ((e.status === 404 || e.status === 400) && /model/i.test(e.msg)) { model = await pickModel(key) || model; j = await go(model, true); } else throw e; }
   let t = ''; for (const o of j.output || []) { if (o.type === 'web_search_call') for (const s of (o.action && o.action.sources) || []) seen(s.url); if (o.type === 'message') for (const c of o.content || []) { t += c.text || ''; for (const a of c.annotations || []) seen(a.url); } }
   return t;
 }
-async function askClaude(prompt, web) {
+async function askClaude(prompt, web, pics) {
+  const content = pics && pics.length ? [{ type: 'text', text: prompt }, ...pics.flatMap(p => [{ type: 'text', text: p.label }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.data.split(',')[1] } }])] : prompt;
   const key = $('kAnt').value.trim(); if (!key) { openKeys('kAnt'); throw new Error('ยังไม่ได้ใส่ Anthropic key'); }
-  const model = $('mAnt').value.trim() || await pickClaude(key) || 'claude-sonnet-5-6', messages = [{ role: 'user', content: prompt }]; let t = '';
+  const model = $('mAnt').value.trim() || await pickClaude(key) || 'claude-sonnet-5-6', messages = [{ role: 'user', content }]; let t = '';
   for (let n = 0; n < 4; n++) {
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model, max_tokens: 16000, messages, ...(web ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 8 }] } : {}) }) });
     if (!r.ok) throw await apiErr(r, 'Claude'); const j = await r.json();
@@ -584,8 +587,8 @@ async function askHere(prompt, web) {
   if (web) { const l = await s.limits(); if (!l.webSearch) throw new Error('หน้านี้ค้นเว็บไม่ได้ในตอนนี้'); }
   const r = await s(prompt, { modelTier: 'default', cache: false, ...(web ? { webSearch: true } : {}) }); (r.sources || []).forEach(x => seen(x.url)); if (r.truncated) throw new Error('คำตอบถูกตัดกลางทาง ลองใหม่อีกครั้ง'); return r.text;
 }
-async function ask(prompt, web) {
-  const t = await (IN_CLAUDE ? askHere : $('eng').value === 'claude' ? askClaude : askGPT)(prompt + '\n\nตอบเป็น JSON object เดียวเท่านั้น ห้ามมีข้อความอื่น ห้ามใส่ markdown ห้ามใส่เครื่องหมายอ้างอิงในข้อความ', web);
+async function ask(prompt, web, pics) {
+  const t = await (IN_CLAUDE ? askHere : $('eng').value === 'claude' ? askClaude : askGPT)(prompt + '\n\nตอบเป็น JSON object เดียวเท่านั้น ห้ามมีข้อความอื่น ห้ามใส่ markdown ห้ามใส่เครื่องหมายอ้างอิงในข้อความ', web, pics);
   try { return parseJSON(t); } catch (e) { throw new Error('AI ตอบกลับมาไม่ครบ ลองกดอีกครั้ง'); }
 }
 const done = () => { try { const a = JSON.parse(store.get('ens_done')); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
@@ -686,28 +689,37 @@ $('bAdd').onclick = () => { S.plan.scenes.push(clean({ say: 'พิมพ์บ�
 /* ---------- pictures and clips ---------- */
 const jget = async (u, h) => { const c = new AbortController(), to = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { headers: h || {}, signal: c.signal }); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return await r.json(); } finally { clearTimeout(to); } };
 const plain = h => (new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
-async function commons(q) {
+async function commons(q, tag) {
   const go = () => jget('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=1280');
   let j = await go(); for (let n = 1; j.error && n < 4; n++) { await new Promise(r => setTimeout(r, n * 2500)); j = await go(); } if (j.error) throw new Error('Wikimedia ไม่ว่าง');
-  return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).map(p => { const x = (p.imageinfo || [])[0], m = (x && x.extmetadata) || {}, g = k => plain(m[k] && m[k].value); if (!x || !/jpeg|png|webp/.test(x.mime) || Math.min(x.width, x.height) < 400 || !g('LicenseShortName')) return null; return { kind: 'img', from: 'commons', url: x.thumburl || x.url, page: x.descriptionurl, title: p.title.replace(/^File:/, ''), desc: g('ImageDescription').slice(0, 220), date: g('DateTimeOriginal').slice(0, 30), credit: `ภาพ: ${(g('Artist') || 'ไม่ระบุชื่อ').slice(0, 40)} / ${g('LicenseShortName')} (ครอปภาพ)` }; }).filter(Boolean);
+  return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).map(p => { const x = (p.imageinfo || [])[0], m = (x && x.extmetadata) || {}, g = k => plain(m[k] && m[k].value); if (!x || !/jpeg|png|webp/.test(x.mime) || Math.min(x.width, x.height) < (tag ? 300 : 400) || !g('LicenseShortName')) return null; return { kind: 'img', from: 'commons', tag: tag || '', small: (x.thumburl || x.url).replace('/1280px-', '/330px-'), url: x.thumburl || x.url, page: x.descriptionurl, title: p.title.replace(/^File:/, ''), desc: g('ImageDescription').slice(0, 220), date: g('DateTimeOriginal').slice(0, 30), credit: `ภาพ: ${(g('Artist') || 'ไม่ระบุชื่อ').slice(0, 40)} / ${g('LicenseShortName')} (ครอปภาพ)` }; }).filter(Boolean);
+}
+async function named(q) { // Wikidata knows who the name is; Commons lists the files tagged as showing that very item
+  const out = [];
+  for (const lang of /[\u0e00-\u0e7f]/.test(q) ? ['th'] : ['en', 'th']) {
+    const j = await jget(`https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&language=${lang}&uselang=th&type=item&limit=2&search=${encodeURIComponent(q)}`);
+    for (const e of j.search || []) { const l = await commons('haswbstatement:P180=' + e.id, `${e.label || q}${e.description ? ' (' + e.description + ')' : ''}`); out.push(...l.slice(0, 8)); }
+    if (out.length) break;
+  }
+  return out;
 }
 async function pexels(q) {
   const H = { Authorization: $('kPx').value.trim() }, e = encodeURIComponent(q); if (!H.Authorization) return [];
   const [v, p] = await Promise.allSettled([jget(`https://api.pexels.com/v1/videos/search?query=${e}&per_page=6`, H), jget(`https://api.pexels.com/v1/search?query=${e}&per_page=3`, H)]);
   const bad = [v, p].find(x => x.status === 'rejected' && x.reason.status === 401); if (bad) throw new Error('Pexels key ไม่ถูกต้อง');
-  const vs = v.status === 'fulfilled' ? (v.value.videos || []).map(x => { const f = (x.video_files || []).filter(a => a.file_type === 'video/mp4' && Math.min(a.width, a.height) >= 540).sort((a, b) => a.width * a.height - b.width * b.height)[0]; return f && x.duration >= 3 && x.duration <= 60 ? { kind: 'vid', from: 'pexels', url: f.link, page: x.url, title: String(x.url).split('/').filter(Boolean).pop(), desc: `video ${x.duration}s`, credit: `ภาพประกอบ: ${(x.user && x.user.name) || ''} / Pexels`, thumb: x.image } : null; }).filter(Boolean) : [];
-  const ps = p.status === 'fulfilled' ? (p.value.photos || []).map(x => ({ kind: 'img', from: 'pexels', url: x.src.large2x, page: x.url, title: x.alt || '', desc: 'stock photo', credit: `ภาพประกอบ: ${x.photographer} / Pexels` })) : [];
+  const vs = v.status === 'fulfilled' ? (v.value.videos || []).map(x => { const f = (x.video_files || []).filter(a => a.file_type === 'video/mp4' && Math.min(a.width, a.height) >= 540).sort((a, b) => a.width * a.height - b.width * b.height)[0]; return f && x.duration >= 3 && x.duration <= 60 ? { kind: 'vid', from: 'pexels', url: f.link, page: x.url, title: String(x.url).split('/').filter(Boolean).pop(), desc: `video ${x.duration}s`, credit: `ภาพประกอบ: ${(x.user && x.user.name) || ''} / Pexels`, small: x.image } : null; }).filter(Boolean) : [];
+  const ps = p.status === 'fulfilled' ? (p.value.photos || []).map(x => ({ kind: 'img', from: 'pexels', url: x.src.large2x, page: x.url, title: x.alt || '', desc: 'stock photo', small: x.src.medium, credit: `ภาพประกอบ: ${x.photographer} / Pexels` })) : [];
   return [...vs, ...ps];
 }
 async function pixabay(q) {
-  const key = $('kPb').value.trim(); if (!key) return []; const day = 864e5; let c = {}; try { c = JSON.parse(store.get('ens_pb')) || {}; } catch (e) { }
+  const key = $('kPb').value.trim(); if (!key) return []; const day = 864e5; let c = {}; try { c = JSON.parse(store.get('ens_pb2')) || {}; } catch (e) { }
   for (const k in c) if (Date.now() - c[k].t > day) delete c[k]; if (c[q]) return c[q].l; // Pixabay asks for searches to be cached for a day
   const u = p => `https://pixabay.com/api/${p}?key=${encodeURIComponent(key)}&safesearch=true&q=${encodeURIComponent(q.slice(0, 100))}`;
   const [v, p] = await Promise.allSettled([jget(u('videos/') + '&per_page=6&video_type=film'), jget(u('') + '&per_page=3&image_type=photo')]);
   if (v.status === 'rejected') { if (v.reason.status === 400 || v.reason.status === 401) throw new Error('Pixabay key ไม่ถูกต้อง'); throw v.reason; }
-  const l = (v.value.hits || []).map(x => { const f = ['tiny', 'small', 'medium'].map(n => x.videos[n]).filter(a => a && a.url && a.size < 4e7), g = f.find(a => Math.min(a.width, a.height) >= 700) || f.pop(); return g && x.duration >= 3 && x.duration <= 60 ? { kind: 'vid', from: 'pixabay', url: g.url, page: x.pageURL, title: x.tags || '', desc: `video ${x.duration}s`, credit: `ภาพประกอบ: ${x.user} / Pixabay` } : null; }).filter(Boolean);
-  if (p.status === 'fulfilled') l.push(...(p.value.hits || []).map(x => ({ kind: 'img', from: 'pixabay', url: x.largeImageURL, page: x.pageURL, title: x.tags || '', desc: 'stock photo', credit: `ภาพประกอบ: ${x.user} / Pixabay` })));
-  c[q] = { t: Date.now(), l }; store.set('ens_pb', JSON.stringify(c)); return l;
+  const l = (v.value.hits || []).map(x => { const f = ['tiny', 'small', 'medium'].map(n => x.videos[n]).filter(a => a && a.url && a.size < 4e7), g = f.find(a => Math.min(a.width, a.height) >= 700) || f.pop(); return g && x.duration >= 3 && x.duration <= 60 ? { kind: 'vid', from: 'pixabay', url: g.url, page: x.pageURL, title: x.tags || '', desc: `video ${x.duration}s`, small: (x.videos.tiny || g).thumbnail, credit: `ภาพประกอบ: ${x.user} / Pixabay` } : null; }).filter(Boolean);
+  if (p.status === 'fulfilled') l.push(...(p.value.hits || []).map(x => ({ kind: 'img', from: 'pixabay', url: x.largeImageURL, page: x.pageURL, title: x.tags || '', desc: 'stock photo', small: x.webformatURL, credit: `ภาพประกอบ: ${x.user} / Pixabay` })));
+  c[q] = { t: Date.now(), l }; store.set('ens_pb2', JSON.stringify(c)); return l;
 }
 async function decode(blob, kind) {
   if (kind === 'img') return { img: await createImageBitmap(blob) };
@@ -730,42 +742,66 @@ async function findMedia(say) {
   const P = S.plan; if (P.demo) throw new Error('นี่คือบทตัวอย่าง หาข่าวจริงก่อน');
   const sc = P.scenes.map((s, i) => ({ scene: i + 1, say: s.say, big: s.big }));
   say('AI กำลังคิดว่าแต่ละฉากควรใช้ภาพอะไร');
-  const q = await ask(`คุณเป็นคนตัดต่อข่าวบันเทิง กำหนดคำค้นภาพให้ทุกฉากของบทนี้ ห้ามขาดฉาก
+  const q = await ask(`คุณเป็นบรรณาธิการภาพข่าว วางแผนภาพให้ทุกฉากของบทนี้ ภาพต้องตรงกับสิ่งที่ฉากนั้นพูดถึง ห้ามขาดฉาก
 บท: ${JSON.stringify(sc)}
-ข้อมูลข่าว: ${JSON.stringify((P.facts || []).map(f => ({ headline: f.headline, facts: f.facts })))}
-person = ชื่อคน วง สถานที่ หรืองานจริงที่ฉากนี้พูดถึง เขียนเป็นชื่ออังกฤษที่ใช้ทั่วไป ถ้าไม่มีให้เป็น ""
-person_th = ชื่อเดียวกันภาษาไทย
-stock = คำค้นคลิปประกอบภาษาอังกฤษ 2-4 คำ เป็นสิ่งของ สถานที่ หรือบรรยากาศ เช่น "cinema audience", "concert stage lights" ถ้าฉากพูดถึงข้อพิพาท คดี หรือเรื่องลบ ห้ามใช้คำที่จะได้ภาพหน้าคน ให้แต่ละฉากไม่ซ้ำกัน
-รูปแบบ: {"scenes":[{"scene":1,"person":"","person_th":"","stock":""}]}`, false);
-  const Q = P.scenes.map((_, i) => (q.scenes || []).find(x => +x.scene === i + 1) || {});
-  P.scenes.forEach((s, i) => s.find = { person: String(Q[i].person || ''), stock: String(Q[i].stock || '') });
+ข้อมูลข่าว: ${JSON.stringify((P.facts || []).map(f => ({ headline: f.headline, summary: f.summary, facts: f.facts })))}
+main = คน วง หรือผลงานหลักของข่าว เรียงตามความสำคัญ ไม่เกิน 3
+names = ชื่อเฉพาะที่ฉากนั้นพูดถึงโดยตรง (คน วง ผลงาน สถานที่ งาน ช่อง) ถ้าฉากพูดว่า "เธอ" หรือ "ทั้งคู่" ให้ใส่ชื่อคนนั้น ไม่เกิน 2 ถ้าไม่มีให้เป็น []
+ทุกชื่อให้ th เป็นชื่อจริงนามสกุลภาษาไทยแบบเต็ม ไม่ใส่ชื่อเล่น และ en เป็นชื่ออังกฤษที่สะกดตามที่ใช้จริง
+need = สิ่งที่ต้องเห็นในภาพของฉากนี้ เขียนให้เจาะจง
+stock = คำค้นคลิปประกอบภาษาอังกฤษ 2-3 คำ ของสิ่งที่จับต้องได้ในฉากนี้ เช่น "wedding rings", "cinema screen" ถ้าฉากพูดถึงตัวบุคคลล้วน ๆ หรือไม่มีสิ่งของที่ตรงจริง ให้เป็น "" ห้ามใส่คำกว้าง ๆ เพื่อให้มีภาพ ฉากที่พูดถึงข้อพิพาทหรือคดีห้ามใช้คำที่จะได้ภาพหน้าคน
+รูปแบบ: {"main":[{"th":"","en":""}],"scenes":[{"scene":1,"names":[{"th":"","en":""}],"need":"","stock":""}]}`, false);
+  const arr = x => (Array.isArray(x) ? x : []).filter(n => n && (n.th || n.en)), main = arr(q.main).slice(0, 3), Q = P.scenes.map((_, i) => { const x = (q.scenes || []).find(y => +y.scene === i + 1) || {}; return { names: arr(x.names).slice(0, 2), need: String(x.need || ''), stock: String(x.stock || '').trim() }; });
+  P.scenes.forEach((s, i) => { const n = Q[i].names[0] || main[0] || {}; s.find = { person: String(n.en || n.th || ''), stock: Q[i].stock, need: Q[i].need }; });
   if (IN_CLAUDE) { refresh(); return 'หน้า claude.ai ดึงไฟล์จากคลังภาพไม่ได้ AI เตรียมลิงก์ค้นไว้ให้ในแต่ละฉากแล้ว โหลดไฟล์ที่ชอบแล้วกด "ใส่เอง"'; }
-  const memo = {}, get = (f, x) => { x = String(x || '').trim(); if (!x) return Promise.resolve([]); const k = f.name + x; return memo[k] = memo[k] || f(x); };
-  let warn = '';
+  const memo = {}, get = (f, x) => { x = String(x || '').trim(); if (!x) return Promise.resolve([]); const k = f.name + x; return memo[k] = memo[k] || f(x).catch(e => { warn = /key/.test(e.message) ? e.message : warn || 'บางคลังภาพตอบไม่สำเร็จ'; return []; }); };
+  let warn = ''; const uniq = l => { const had = new Set(); return l.filter(x => !had.has(x.page || x.url) && had.add(x.page || x.url)); };
+  const who = async n => { let l = await get(named, n.th); if (!l.length) l = await get(named, n.en); if (l.length < 4) l = [...l, ...(await get(commons, n.en && `"${n.en}"`)).slice(0, 5), ...(await get(commons, n.th && `"${n.th}"`)).slice(0, 3)]; return uniq(l); };
   for (let i = 0; i < Q.length; i++) {
-    say(`กำลังค้นคลังภาพ ฉาก ${i + 1}/${Q.length}`);
-    const [a, b, c1, c2] = await Promise.all([get(commons, Q[i].person), get(commons, Q[i].person_th), get(pixabay, Q[i].stock), get(pexels, Q[i].stock)].map(p => p.catch(e => { warn = /key/.test(e.message) ? e.message : warn || 'บางคลังภาพตอบไม่สำเร็จ'; return []; })));
-    const c = [...c1.slice(0, 7), ...c2.slice(0, 5)]; let l = [...a.slice(0, 6), ...b.slice(0, 4), ...c]; if (!c.length) l.push(...(await get(commons, Q[i].stock).catch(() => [])).slice(0, 4));
-    const had = new Set(); Q[i].l = l.filter(x => !had.has(x.url) && had.add(x.url)).slice(0, 20);
+    say(`กำลังหาภาพที่ตรงกับข่าว ฉาก ${i + 1}/${Q.length}`);
+    const own = []; for (const n of Q[i].names) own.push(...(await who(n)).slice(0, 6)); if (!own.length) for (const n of main) own.push(...(await who(n)).slice(0, 4));
+    const st = Q[i].stock ? [...(await get(pixabay, Q[i].stock)).slice(0, 5), ...(await get(pexels, Q[i].stock)).slice(0, 4)] : [];
+    Q[i].l = uniq([...own.slice(0, 9), ...st]).slice(0, 14);
   }
-  if (P !== S.plan) return ''; if (!Q.some(x => x.l.length)) throw new Error(warn || 'ไม่พบภาพที่ใช้ได้');
-  say('AI กำลังเลือกภาพที่ตรงกับแต่ละฉาก');
-  const pick = await ask(`เลือกภาพหรือคลิปให้แต่ละฉากข่าว โดยดูจากชื่อไฟล์และคำอธิบาย
-${JSON.stringify(Q.map((x, i) => ({ scene: i + 1, say: P.scenes[i].say, person: x.person || '', options: x.l.map((m, id) => ({ id, type: m.kind, from: m.from, title: m.title, desc: m.desc, date: m.date })) })))}
-กติกา
-- รูปคนจาก commons ใช้ได้เฉพาะเมื่อชื่อไฟล์หรือคำอธิบายระบุชื่อคนนั้นชัดเจน ถ้าไม่แน่ใจว่าเป็นคนเดียวกันห้ามเลือก
-- ภาพสต็อกห้ามสื่อว่าเป็นคนหรือเหตุการณ์จริงในข่าว
-- สลับรูปกับคลิป ไม่ใช้ภาพซ้ำกันข้ามฉาก
-- ids เรียงจากเหมาะที่สุด ไม่เกิน 5 ตัว ถ้าไม่มีตัวไหนเหมาะให้เป็น []
-รูปแบบ: {"scenes":[{"scene":1,"ids":[0,3]}]}`, false);
-  const used = new Set(); let ok = 0;
+  if (P !== S.plan) return ''; const used = new Map(); let ok = 0, drew = 0;
   for (let i = 0; i < Q.length; i++) {
-    if (P !== S.plan) return ''; const s = P.scenes[i], x = (pick.scenes || []).find(y => +y.scene === i + 1); if (!s || (s.media && s.media.own && LIVE.has(s))) { if (s) ok++; continue; }
-    s.cands = [...new Set((x && Array.isArray(x.ids) ? x.ids : []).map(Number))].map(id => Q[i].l[id]).filter(Boolean).sort((a, b) => used.has(a.url) - used.has(b.url));
-    say(`กำลังใส่ภาพ ฉาก ${i + 1}/${Q.length}`); drop(s); delete s.media;
-    if (await useNext(s, 0)) { ok++; used.add(s.media.url); draw(); }
+    if (P !== S.plan) return ''; const s = P.scenes[i]; if (s.media && s.media.own && LIVE.has(s)) { ok++; continue; }
+    say(`AI กำลังดูภาพและเลือกให้ฉาก ${i + 1}/${Q.length}`); drop(s); delete s.media; s.cands = [];
+    const opt = Q[i].l.map((m, id) => ({ m, id })); let rank = [];
+    if (opt.length) {
+      const pics = (await Promise.all(opt.map(async o => { const data = await thumb(o.m); return data && { label: 'ภาพ id ' + o.id, data }; }))).filter(Boolean);
+      const j = await ask(`คุณเป็นบรรณาธิการภาพข่าว ให้คะแนนว่าภาพไหนตรงกับฉากนี้
+ข่าว: ${JSON.stringify((P.facts || []).map(f => f.headline))}
+บทของฉาก: ${s.say}
+ต้องเห็น: ${Q[i].need}
+ชื่อที่ฉากพูดถึง: ${JSON.stringify(Q[i].names.length ? Q[i].names : main)}
+ตัวเลือก: ${JSON.stringify(opt.map(o => ({ id: o.id, type: o.m.kind, source: o.m.from, shows: o.m.tag || undefined, title: o.m.title, desc: o.m.desc, date: o.m.date, used_before: used.get(o.m.url) || 0 })))}
+วิธีให้คะแนน 0-10
+- ดูว่าเป็นใครจาก shows, title และ desc เท่านั้น ห้ามเดาจากใบหน้า ถ้าข้อมูลบอกว่าเป็นคนอื่น คนชื่อซ้ำ หรือไม่บอกว่าเป็นใคร ให้ 0
+- ภาพคนในข่าวที่ระบุชื่อตรงได้ 8-10 ภาพใหม่กว่า ชัดกว่า เห็นหน้าชัดกว่าได้มากกว่า
+- ภาพสต็อก (pixabay, pexels) ให้ 7 ขึ้นไปเฉพาะเมื่อสิ่งที่เห็นในภาพตรงกับสิ่งที่บทพูดถึงจริง แค่อารมณ์ใกล้เคียงหรือเป็นบันเทิงทั่วไปให้ไม่เกิน 4 ถ้าคนดูจะเข้าใจผิดว่าเป็นคนหรือเหตุการณ์จริงในข่าวให้ 0
+- used_before มากกว่า 0 ให้ลดคะแนนลง 1
+รูปแบบ: {"ranked":[{"id":0,"score":0}]}`, false, pics);
+      rank = (Array.isArray(j.ranked) ? j.ranked : []).filter(x => x && +x.score >= 7 && Q[i].l[x.id]).sort((a, b) => b.score - a.score);
+    }
+    s.cands = [...new Set(rank.map(x => +x.id))].slice(0, 6).map(id => Q[i].l[id]);
+    if (s.cands.length && await useNext(s, 0)) { ok++; used.set(s.media.url, (used.get(s.media.url) || 0) + 1); }
+    else if ($('aiArt').checked) { say(`GPT กำลังวาดภาพประกอบ ฉาก ${i + 1}/${Q.length}`); try { await artFor(s); drew++; } catch (e) { warn = 'วาดภาพไม่สำเร็จ: ' + e.message; } }
+    renderScenes(); draw();
   }
-  refresh(); return `ใส่ภาพแล้ว ${ok} จาก ${Q.length} ฉาก ฉากที่ไม่มีภาพใช้กราฟิกแทน${$('kPb').value.trim() || $('kPx').value.trim() ? '' : ' ใส่ Pixabay key จะได้คลิปวิดีโอด้วย'}${warn ? ' (' + warn + ')' : ''}`;
+  refresh(); const left = Q.length - ok - drew; return `ภาพที่ตรงเนื้อข่าว ${ok} จาก ${Q.length} ฉาก${drew ? ` วาดเพิ่ม ${drew} ฉาก` : ''}${left ? ` อีก ${left} ฉากไม่มีภาพที่ตรงพอ จึงใช้กราฟิก` : ''}${warn ? ' (' + warn + ')' : ''}`;
+}
+async function thumb(m) { // small copy for the AI to look at
+  try { const c = new AbortController(), to = setTimeout(() => c.abort(), 12000); let b; try { const x = await fetch(m.small || m.url, { signal: c.signal }); if (!x.ok) return null; b = await createImageBitmap(await x.blob()); } finally { clearTimeout(to); } const k = Math.min(1, 384 / Math.max(b.width, b.height)), v = document.createElement('canvas'); v.width = Math.round(b.width * k); v.height = Math.round(b.height * k); const x = v.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, v.width, v.height); x.drawImage(b, 0, 0, v.width, v.height); b.close && b.close(); return v.toDataURL('image/jpeg', .75); } catch (e) { return null; }
+}
+let artModel = '';
+async function artFor(s) { // drawn, never photo-like, never a likeness of someone in the news
+  const key = $('kOai').value.trim(); if (!key) { openKeys('kOai'); throw new Error('ต้องใช้ OpenAI key'); }
+  if (!artModel) { try { const j = await jget('https://api.openai.com/v1/models', { Authorization: 'Bearer ' + key }), v = x => parseFloat(x.slice(10)) || 1; artModel = (j.data || []).map(m => m.id).filter(x => /^gpt-image-\d+(\.\d+)?$/.test(x)).sort((a, b) => v(b) - v(a))[0] || 'gpt-image-1'; } catch (e) { artModel = 'gpt-image-1'; } }
+  const prompt = `Flat editorial illustration for a Thai entertainment news video, bold simple shapes, hot pink, yellow, deep purple and teal, clearly a drawing and not a photo. Show this idea through objects and places: ${(s.find && s.find.need) || s.big}. Context: ${s.say}. Do not depict any real or named person; if people are needed use small faceless figures. No text, letters, logos or film posters. Main subject centred in the upper half.`;
+  const x = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model: artModel, prompt, size: '1024x1024', quality: 'medium', n: 1 }) }); if (!x.ok) throw await apiErr(x, 'GPT');
+  const j = await x.json(), b = atob(j.data[0].b64_json), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  const d = await decode(new Blob([u], { type: 'image/png' }), 'img'); drop(s); s.media = { kind: 'img', ai: true, credit: 'ภาพวาดประกอบโดย AI' }; LIVE.set(s, { ...d, credit: s.media.credit });
 }
 $('bMedia').onclick = async () => { if (S.busy) return; stop(); busy('bMedia', true); busy('bMake', true); try { $('mStat').textContent = await findMedia(t => $('mStat').textContent = t); } catch (e) { $('mStat').textContent = 'ไม่สำเร็จ: ' + (e.message || e); } busy('bMedia', false); busy('bMake', false); };
 async function ownFile(s, f) { const kind = /^video/.test(f.type) || /\.(mov|mp4|m4v|webm)$/i.test(f.name) ? 'vid' : 'img', d = await decode(f, kind); drop(s); s.media = { kind, own: true, credit: 'ภาพ: ' + ($('chan').value.trim() || 'ของช่อง') }; LIVE.set(s, { ...d, credit: s.media.credit }); }
@@ -773,10 +809,11 @@ $('one').onchange = async e => { const f = e.target.files[0], s = S.oneFor; if (
 function mediaBox(s, i) {
   const m = LIVE.get(s), d = el('div', { className: 'med' }), c = el('canvas', { className: 'th', width: 168, height: 208 }), x = c.getContext('2d'), src = m && (m.video || m.img), info = el('div');
   if (src) { const w = src.videoWidth || src.width, h = src.videoHeight || src.height, r = Math.max(168 / w, 208 / h); x.drawImage(src, (168 - w * r) / 2, (208 - h * r) * .3, w * r, h * r); } else { x.fillStyle = PAL[i % 4].bg; x.fillRect(0, 0, 168, 208); x.translate(84, 104); x.scale(.3, .3); x.fillStyle = x.strokeStyle = PAL[i % 4].ic; A2 = PAL[i % 4].ic2; ICONS[s.icon](x); }
-  const p = el('p'); if (m && s.media.page && /^https:/.test(s.media.page)) p.append((m.video ? 'คลิป ' : 'รูป ') + (s.media.title || '').slice(0, 70) + ' ', el('a', { href: s.media.page, target: '_blank', rel: 'noopener', textContent: 'ดูต้นฉบับ' })); else p.textContent = m ? 'ไฟล์ของคุณ' : 'ใช้กราฟิก';
-  info.append(p); if (!m && s.find) { const f = el('p'); if (s.find.person) f.append(el('a', { href: 'https://commons.wikimedia.org/w/index.php?ns6=1&search=' + encodeURIComponent(s.find.person), target: '_blank', rel: 'noopener', textContent: 'หารูป ' + s.find.person }), ' '); if (s.find.stock) f.append(el('a', { href: 'https://www.pexels.com/search/videos/' + encodeURIComponent(s.find.stock) + '/', target: '_blank', rel: 'noopener', textContent: 'หาคลิป ' + s.find.stock })); info.append(f); }
+  const p = el('p'); if (m && s.media.page && /^https:/.test(s.media.page)) p.append((m.video ? 'คลิป ' : 'รูป ') + (s.media.title || '').slice(0, 70) + ' ', el('a', { href: s.media.page, target: '_blank', rel: 'noopener', textContent: 'ดูต้นฉบับ' })); else p.textContent = m ? (s.media.ai ? 'ภาพวาดประกอบโดย AI' : 'ไฟล์ของคุณ') : 'ใช้กราฟิก'; if (m && s.media.tag) p.prepend(el('strong', { textContent: s.media.tag }), el('br'));
+  info.append(p); if (!m && s.find) { const f = el('p'), nw = (S.plan.sources || []).find(x => x.name === s.source && /^https?:/.test(x.url || '')) || (S.plan.sources || []).find(x => /^https?:/.test(x.url || '')); if (nw) f.append(el('a', { href: nw.url, target: '_blank', rel: 'noopener', textContent: 'เปิดข่าวต้นทาง' }), ' '); if (s.find.person) f.append(el('a', { href: 'https://commons.wikimedia.org/w/index.php?ns6=1&search=' + encodeURIComponent(s.find.person), target: '_blank', rel: 'noopener', textContent: 'หารูป ' + s.find.person }), ' '); if (s.find.stock) f.append(el('a', { href: 'https://www.pexels.com/search/videos/' + encodeURIComponent(s.find.stock) + '/', target: '_blank', rel: 'noopener', textContent: 'หาคลิป ' + s.find.stock })); info.append(f); }
   const row = el('div', { className: 'row' }), b = (t, f) => { const q = el('button', { type: 'button', textContent: t }); q.onclick = f; row.append(q); return q; };
   if ((s.cands || []).length > (m ? 1 : 0)) b(m ? 'เปลี่ยนภาพ' : 'ใส่ภาพที่ AI เลือก', async e => { stop(); e.target.disabled = true; e.target.textContent = 'กำลังโหลด…'; await useNext(s, m ? (s.ci || 0) + 1 : s.ci || 0); refresh(); });
+  if (!IN_CLAUDE && !S.plan.demo && $('kOai').value.trim()) b('ให้ AI วาด', async e => { stop(); e.target.disabled = true; e.target.textContent = 'กำลังวาด…'; try { await artFor(s); } catch (x) { $('mStat').textContent = 'วาดไม่สำเร็จ: ' + x.message; } refresh(); });
   b('ใส่เอง', () => { S.oneFor = s; $('one').click(); }); if (m) b('เอาออก', () => { stop(); drop(s); delete s.media; refresh(); });
   info.append(row); d.append(c, info); return d;
 }
@@ -877,6 +914,7 @@ const modeText = () => { $('mode').textContent = IN_CLAUDE ? 'ใช้ Claude �
 $('eng').onchange = () => { store.set('ens_eng', $('eng').value); modeText(); keyState(); }; modeText();
 if (IN_CLAUDE) document.querySelectorAll('#api input,#api select,#api button').forEach(e => e.disabled = true);
 keyState();
+$('aiArt').checked = store.get('ens_art') === '1'; $('aiArt').onchange = () => store.set('ens_art', $('aiArt').checked ? '1' : '0');
 if (store.get('ens_chan')) $('chan').value = store.get('ens_chan');
 if (IN_CLAUDE) { $('bMake').textContent = 'อนุมัติบท แล้วทำคลิป'; $('vNote').textContent = 'บน claude.ai หน้าเว็บเรียก ElevenLabs ไม่ได้ ให้คัดลอกบทไปทำเสียงที่ ElevenLabs แล้วกด "ใส่ไฟล์เสียงเอง"'; const b = el('button', { type: 'button', textContent: 'คัดลอกบทพากย์' }); b.onclick = async () => { try { await navigator.clipboard.writeText(S.plan.scenes.map(s => s.say).join('\n')); b.textContent = 'คัดลอกแล้ว'; } catch (e) { b.textContent = 'คัดลอกไม่ได้'; } setTimeout(() => b.textContent = 'คัดลอกบทพากย์', 1500); }; $('vNote').after(b); }
 const DEMO = { demo: true, scenes: [
