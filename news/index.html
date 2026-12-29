@@ -71,7 +71,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 <label class="f" data-news>ช่วงเวลา<select id="range"><option value="24 ชั่วโมงล่าสุด">24 ชั่วโมง</option><option value="3 วันล่าสุด" selected>3 วัน</option><option value="7 วันล่าสุด">7 วัน</option></select></label>
 <label class="f" data-news>หมวด<select id="cat"><option>ทุกหมวดบันเทิงไทย</option><option>ละครและซีรีส์</option><option>ภาพยนตร์</option><option>เพลงและคอนเสิร์ต</option><option>ดาราและคนดัง</option><option>งานประกาศรางวัลและอีเวนต์</option></select></label>
 <label class="f" data-tale>แนวเรื่อง<select id="gen"><option value="ผจญภัยแฟนตาซี ตื่นเต้นแต่ไม่น่ากลัว">ผจญภัย</option><option value="ตลก มีเรื่องหักมุมน่ารัก">ตลก</option><option value="นิทานอบอุ่น มีข้อคิดที่เห็นจากเรื่อง ไม่เทศน์">นิทานสอนใจ</option><option value="ลึกลับไขปริศนา มีเงื่อนงำและเฉลย ไม่น่ากลัว">ไขปริศนา</option><option value="ผจญภัยในอวกาศและโลกอนาคต">อวกาศ</option><option value="บรรยากาศไทยย้อนยุค วัด ตลาดน้ำ ป่าหิมพานต์ในแบบแต่งใหม่">ไทยย้อนยุค</option><option value="ก่อนนอน เนิบนุ่ม ผ่อนคลาย จบอย่างอบอุ่น">ก่อนนอน</option></select></label>
-<label class="f">ความยาวคลิป<select id="len"><option value="30">30 วินาที</option><option value="60" selected>1 นาที</option><option value="90">1 นาทีครึ่ง</option><option value="165">2:45 นาที</option></select></label>
+<label class="f">ความยาวคลิป<select id="len"><option value="30">30 วินาที</option><option value="60">1 นาที</option><option value="90">1 นาทีครึ่ง</option><option value="168" selected>2:50 นาที</option></select></label>
 <label class="f">น้ำเสียง<select id="tone"><option value="พี่ใจดีเล่าให้เด็กประถมฟัง ร่าเริง ชวนตื่นเต้น คำง่าย">เล่าให้เด็กฟัง</option><option value="สนุก กระชับ เป็นกันเอง">สนุก เป็นกันเอง</option><option value="ผู้ประกาศข่าว สุภาพ น่าเชื่อถือ">ผู้ประกาศข่าว</option><option value="ตื่นเต้น เร็ว แบบคลิปสั้น">ตื่นเต้น เร็ว</option></select></label>
 </div>
 <div class="row"><button class="go" id="bAuto">ทำคลิปอัตโนมัติ</button><button id="bFind">หาเรื่องมาให้เลือกเอง</button><button id="bStop" hidden>หยุดหลังขั้นนี้</button></div>
@@ -104,6 +104,7 @@ main{max-width:1240px;margin:auto;padding:26px 16px 70px;display:grid;grid-templ
 <h2 id="h-sc">ตรวจบท</h2>
 <p class="sum" id="demoNote">บทด้านล่างเป็นตัวอย่างไว้ดูหน้าตาคลิป เลือกเรื่องแล้วบทใหม่จะมาแทน</p>
 <p class="st" id="cStat" role="status"></p>
+<p class="mut" id="lenNote" role="status"></p>
 <div id="scenes"></div>
 <div class="row"><button id="bCheck">ให้ AI ตรวจข้อเท็จจริงอีกรอบ</button><button id="bAdd">เพิ่มฉาก</button></div>
 <div class="row" style="margin-top:14px"><button class="go" id="bMedia">ให้ AI หารูปและคลิปใส่ทุกฉาก</button></div>
@@ -383,6 +384,7 @@ function build() {
   let last = 0; S.plan.scenes.forEach((_, k) => { const f = S.caps.find(x => x.k === k); if (f) last = f.a; S.tl[k].a = last; });
   S.tl.forEach((x, k) => x.b = k + 1 < S.tl.length ? S.tl[k + 1].a : S.dur);
   S.buf = S.voice ? mix(S.voice, S.dur, $('music').checked, S.plan.kids ? S.tl.slice(1).map(x => x.a) : null) : null;
+  { const over = S.dur > MAXLEN; $('lenNote').textContent = S.voice ? `ยาว ${fmt(S.dur)} นาที` : `คาดว่ายาวประมาณ ${fmt(S.dur)} นาที${over ? (S.dur > MAXLEN * 1.3 ? ' ยาวเกินไป ตัดบทออกบ้าง' : ' เกิน 2:50 ตอนพากย์จะเร่งเสียงให้พอดี') : ''}`; }
   S.t = clamp(S.t, 0, S.dur - .01); $('bExport').disabled = !S.voice || S.busy; draw();
 }
 function alignPauses(w, pa) {
@@ -565,6 +567,26 @@ async function pickClaude(key) {
     return ids.find(id => /sonnet/.test(id)) || ids.find(id => /opus/.test(id)) || ids[0] || null;
   } catch (e) { return null; }
 }
+function stretchVoice(buf, rate) {
+  if (rate <= 1.001) return buf;
+  const sr = buf.sampleRate, N = 2048, Hs = 1024, tol = 384, nch = buf.numberOfChannels, len = buf.length;
+  const mono = new Float32Array(len); for (let ch = 0; ch < nch; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) mono[i] += d[i] / nch; }
+  const outLen = Math.floor(len / rate) + N, out = []; for (let ch = 0; ch < nch; ch++) out.push(new Float32Array(outLen));
+  const norm = new Float32Array(outLen), win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = .5 - .5 * Math.cos(2 * Math.PI * i / N);
+  let prev = 0;
+  for (let k = 0; k * Hs + N < outLen; k++) {
+    const nominal = Math.round(k * Hs * rate); if (nominal + N + tol >= len) break;
+    let best = nominal;
+    if (k > 0) { const ref = prev + Hs; let bc = -Infinity; for (let d = -tol; d <= tol; d += 4) { const p = nominal + d; if (p < 0) continue; let s = 0; for (let j = 0; j < N / 2; j += 8) s += mono[ref + j] * mono[p + j]; if (s > bc) { bc = s; best = p; } } }
+    for (let ch = 0; ch < nch; ch++) { const src = buf.getChannelData(ch), o = out[ch], base = k * Hs; for (let j = 0; j < N; j++) o[base + j] += src[best + j] * win[j]; }
+    for (let j = 0; j < N; j++) norm[k * Hs + j] += win[j];
+    prev = best;
+  }
+  const L = Math.floor(len / rate);
+  const res = new AudioBuffer({ length: L, numberOfChannels: nch, sampleRate: sr });
+  for (let ch = 0; ch < nch; ch++) { const o = out[ch], d = res.getChannelData(ch); for (let i = 0; i < L; i++) d[i] = norm[i] > 1e-3 ? o[i] / norm[i] : 0; }
+  return res;
+}
 
 /* ---------- API page ---------- */
 const KEYS = ['kOai', 'kAnt', 'kEl', 'kPb', 'kPx'], LOOK = { kOai: [/^sk-(?!ant)/, 'key ของ OpenAI ขึ้นต้นด้วย sk-'], kAnt: [/^sk-ant-/, 'key ของ Anthropic ขึ้นต้นด้วย sk-ant-'], kEl: [/^sk_/, 'key ของ ElevenLabs ขึ้นต้นด้วย sk_ ตัวที่ใส่อาจเป็น Key ID'], kPb: [/^\d+-[0-9a-f]{16,}$/i, 'key ของ Pixabay เป็นตัวเลข ตามด้วยขีด แล้วเป็นตัวอักษรยาว ๆ คัดลอกให้ครบ'], kPx: [/^\S{20,}$/, 'key ของ Pexels สั้นเกินไป ลองคัดลอกใหม่'] };
@@ -745,6 +767,13 @@ ${KRULES}
 ${RULES}
 รูปแบบ: ${planShape}`, true);
     if (!Array.isArray(j.scenes) || !j.scenes.length) throw new Error('บทที่ได้ไม่มีฉาก ลองอีกครั้ง');
+    { const sum = l => l.reduce((q, x) => q + String(x || '').trim().length, 0), cur = sum(j.scenes.map(x => x.say));
+      if (cur < ch * .9 || cur > ch * 1.05) try {
+        $('wStat').textContent = 'กำลังปรับความยาวบทให้พอดี…'; const f = await ask(`ปรับบทพากย์นี้ให้ยาวรวม ${Math.round(ch * .93)}-${ch} ตัวอักษร (ตอนนี้ ${cur}) ${cur < ch ? 'ขยายด้วยรายละเอียด ภาพ และจังหวะเล่าที่มีอยู่แล้วในเรื่อง ห้ามเพิ่มข้อเท็จจริงใหม่ ห้ามใส่น้ำ' : 'ตัดให้กระชับโดยไม่เสียใจความ'} คงจำนวนฉาก ลำดับ น้ำเสียง และการเว้นวรรคเดิม
+บท: ${JSON.stringify(j.scenes.map(x => x.say))}
+รูปแบบ: {"says":["บทฉาก 1","บทฉาก 2"]}`, false);
+        if (Array.isArray(f.says) && f.says.length === j.scenes.length && f.says.every(x => String(x || '').trim()) && Math.abs(sum(f.says) - ch * .95) < Math.abs(cur - ch * .95)) j.scenes.forEach((x, i) => x.say = String(f.says[i]));
+      } catch (e) { } }
     const src = []; pick.forEach(n => (n.sources || []).forEach(s => { if (s && !src.some(x => x.url === s.url)) src.push(s); }));
     setPlan({ ...j, kids, story: tale, demo: undefined, scenes: j.scenes.map(clean).filter(s => s.say), sources: src, facts: pick.map(({ photos, who, ...n }) => n), date: kids ? M.name : new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) });
     $('h-sc').scrollIntoView({ behavior: 'smooth' });
@@ -973,6 +1002,11 @@ function mediaBox(s, i) {
   info.append(row); d.append(c, info); return d;
 }
 
+const MAXLEN = 170;
+function fitMax() { // returns the speed-up used, 1 when the voice already fits
+  const room = MAXLEN - .7, d = S.voice.duration; if (d <= room) return 1; const rate = d / room; if (rate > 1.35) throw new Error(`เสียงยาว ${fmt(d)} ยาวเกินกว่าจะเร่งให้เหลือ 2:50 ตัดบทออกก่อน`);
+  S.voice = stretchVoice(S.voice, rate); if (S.align) S.align = S.align.map(t => t / rate); return rate;
+}
 /* ---------- voice ---------- */
 async function voice() {
   const key = $('kEl').value.trim(); if (!/^sk_/.test(key)) { openKeys('kEl'); throw new Error('ใส่ ElevenLabs key ที่ขึ้นต้นด้วย sk_ ก่อน'); }
@@ -1001,12 +1035,12 @@ $('bMake').onclick = async () => {
   if (S.busy) return; if (S.plan.demo) { $('vStat').textContent = 'นี่คือบทตัวอย่าง กด "หาเรื่องมาให้เลือกเอง" ก่อน'; return; }
   if (S.plan.scenes.some(s => s.issue) && !S.okIssue) { S.okIssue = true; $('vStat').textContent = 'ยังมีจุดที่ AI เตือนอยู่ในบท แก้ก่อน หรือกดอีกครั้งถ้าตรวจเองแล้ว'; return; }
   S.okIssue = false; ctx(); S.busy = true; busy('bMake', true);
-  try { if (!S.voice) { if (IN_CLAUDE) throw new Error('หน้า claude.ai เรียก ElevenLabs ไม่ได้ กด "ใส่ไฟล์เสียงเอง" แทน'); await voice(); build(); } $('vStat').textContent = `เสียงพร้อม ยาว ${fmt(S.dur)} กำลังตัดต่อ อย่าเพิ่งปิดหน้านี้`; if (innerWidth <= 900) cv.scrollIntoView({ behavior: 'smooth' }); await doExport(); $('vStat').textContent = S.blob ? 'คลิปเสร็จแล้ว' : 'เสียงพร้อมแล้ว แต่สร้างไฟล์ไม่สำเร็จ ลองกดสร้างไฟล์ MP4 อีกครั้ง'; }
+  try { if (!S.voice) { if (IN_CLAUDE) throw new Error('หน้า claude.ai เรียก ElevenLabs ไม่ได้ กด "ใส่ไฟล์เสียงเอง" แทน'); await voice(); try { S.rate = fitMax(); } catch (e) { S.voice = S.align = null; throw e; } build(); } $('vStat').textContent = `เสียงพร้อม ยาว ${fmt(S.dur)}${S.rate > 1.01 ? ` (เร่ง ${S.rate.toFixed(2)} เท่าให้พอดี 2:50)` : ''} กำลังตัดต่อ อย่าเพิ่งปิดหน้านี้`; if (innerWidth <= 900) cv.scrollIntoView({ behavior: 'smooth' }); await doExport(); $('vStat').textContent = S.blob ? 'คลิปเสร็จแล้ว' : 'เสียงพร้อมแล้ว แต่สร้างไฟล์ไม่สำเร็จ ลองกดสร้างไฟล์ MP4 อีกครั้ง'; }
   catch (e) { $('vStat').textContent = 'ไม่สำเร็จ: ' + (e.message || e); }
   S.busy = false; busy('bMake', false); $('bExport').disabled = !S.voice;
 };
 $('bMp3').onclick = () => $('mp3').click(); $('bPics').onclick = () => $('pics').click();
-$('mp3').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('vStat').textContent = 'กำลังอ่านไฟล์เสียง…'; try { stop(); S.byEl = false; S.voice = await loadAudio(f); S.align = null; build(); $('vStat').textContent = `ใส่เสียงแล้ว ยาว ${fmt(S.dur)} จับซับจากจังหวะหยุดของเสียง`; $('eStat').textContent = 'พร้อมสร้างไฟล์'; } catch (x) { $('vStat').textContent = 'อ่านไฟล์เสียงนี้ไม่ได้ ลอง MP3'; } e.target.value = ''; };
+$('mp3').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('vStat').textContent = 'กำลังอ่านไฟล์เสียง…'; try { stop(); S.byEl = false; S.voice = await loadAudio(f); S.align = null; try { S.rate = fitMax(); } catch (x) { S.voice = null; build(); $('vStat').textContent = x.message; e.target.value = ''; return; } build(); $('vStat').textContent = `ใส่เสียงแล้ว ยาว ${fmt(S.dur)}${S.rate > 1.01 ? ` (เร่ง ${S.rate.toFixed(2)} เท่าให้พอดี 2:50)` : ''} จับซับจากจังหวะหยุดของเสียง`; $('eStat').textContent = 'พร้อมสร้างไฟล์'; } catch (x) { $('vStat').textContent = 'อ่านไฟล์เสียงนี้ไม่ได้ ลอง MP3'; } e.target.value = ''; };
 $('pics').onchange = async e => { const f = [...e.target.files].slice(0, S.plan.scenes.length); let n = 0; stop(); for (let i = 0; i < f.length; i++) try { $('pStat').textContent = `กำลังใส่ไฟล์ ${i + 1}/${f.length}`; await ownFile(S.plan.scenes[i], f[i]); n++; } catch (x) { } $('pStat').textContent = n ? `ใส่แล้ว ${n} ไฟล์` : 'เปิดไฟล์ไม่ได้ ลอง JPG, PNG หรือ MP4'; e.target.value = ''; refresh(); };
 $('music').onchange = () => { stop(); build(); }; $('chan').oninput = () => { store.set('ens_chan', $('chan').value); draw(); };
 
@@ -1053,7 +1087,7 @@ $('bAuto').onclick = async () => {
     const bad = P.scenes.filter(s => s.issue); // still unconfirmed after two rounds: leave it out of the clip
     if (bad.length) { if (bad.includes(P.scenes[0]) || P.scenes.length - bad.length < 3) throw new Error('ยังมีจุดที่ยืนยันไม่ได้ในส่วนสำคัญของบท ดูแถบสีชมพูแล้วแก้ก่อนอนุมัติ'); bad.forEach(drop); P.scenes = P.scenes.filter(s => !s.issue); renderScenes(); dirty(true); credits(); }
     if (IN_CLAUDE) { step(3); say('บทพร้อมแล้ว หน้า claude.ai พากย์เองไม่ได้ ใส่ไฟล์เสียงแล้วกดทำคลิป'); return; }
-    step(3); say('กำลังพากย์เสียง'); S.busy = true; try { await voice(); build(); } finally { S.busy = false; }
+    step(3); say('กำลังพากย์เสียง'); S.busy = true; try { await voice(); try { S.rate = fitMax(); } catch (e) { S.voice = S.align = null; throw e; } build(); } finally { S.busy = false; }
     step(4); say('กำลังตัดต่อ อย่าเพิ่งปิดหน้านี้'); S.busy = true; try { await doExport(); } finally { S.busy = false; }
     if (!S.blob) throw new Error($('eStat').textContent);
     $('vStat').textContent = `เสียงพร้อม ยาว ${fmt(S.dur)}`; store.set('ens_done', JSON.stringify([head, ...done()].slice(0, 30))); S.halt = false; step(5);
@@ -1081,6 +1115,7 @@ $('taleArt').checked = store.get('ens_tart') !== '0'; $('taleArt').onchange = ()
 $('aiArt').checked = store.get('ens_art') === '1'; $('aiArt').onchange = () => store.set('ens_art', $('aiArt').checked ? '1' : '0');
 if (store.get('ens_chan')) $('chan').value = store.get('ens_chan');
 setMode(store.get('ens_mode2') || 'story');
+{ const v = store.get('ens_len'); if (v && [...$('len').options].some(o => o.value === v)) $('len').value = v; $('len').onchange = () => store.set('ens_len', $('len').value); }
 if (IN_CLAUDE) { $('bMake').textContent = 'อนุมัติบท แล้วทำคลิป'; $('vNote').textContent = 'บน claude.ai หน้าเว็บเรียก ElevenLabs ไม่ได้ ให้คัดลอกบทไปทำเสียงที่ ElevenLabs แล้วกด "ใส่ไฟล์เสียงเอง"'; const b = el('button', { type: 'button', textContent: 'คัดลอกบทพากย์' }); b.onclick = async () => { try { await navigator.clipboard.writeText(S.plan.scenes.map(s => s.say).join('\n')); b.textContent = 'คัดลอกแล้ว'; } catch (e) { b.textContent = 'คัดลอกไม่ได้'; } setTimeout(() => b.textContent = 'คัดลอกบทพากย์', 1500); }; $('vNote').after(b); }
 const DEMO = { demo: true, kids: true, story: true, scenes: [
   { icon: 'book', say: 'ตุ๊บ! เต่าน้อยตกลงมาบนกองใบไม้ เป็นครั้งที่เจ็ดของวันนี้', big: 'เต่าน้อยอยากบิน' },
