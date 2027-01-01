@@ -97,6 +97,15 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <label>ElevenLabs API key<input id="kEl" type="password" autocomplete="off" class="kin"></label>
 <label>Voice ID<input id="vEl" value="pNInz6obpgDQGcFmaJgB" class="kin"></label>
 <label>โมเดลเสียง<input id="mEl" value="eleven_v3" class="kin"></label>
+<label>Google OAuth Client ID (สำหรับโพสต์ YouTube)<input id="kGid" autocomplete="off" class="kin" placeholder="xxxx.apps.googleusercontent.com"></label>
+<details style="margin:4px 0 8px"><summary style="cursor:pointer">วิธีสร้าง Client ID (ทำครั้งเดียว ~10 นาที)</summary><ol style="margin:6px 0 0 18px;padding:0;line-height:1.6">
+<li>เข้า <b>console.cloud.google.com</b> ด้วยบัญชี Google ที่เป็นเจ้าของช่อง → สร้างโปรเจกต์ใหม่</li>
+<li>APIs &amp; Services → Library → ค้น <b>YouTube Data API v3</b> → กด Enable</li>
+<li>OAuth consent screen (Google Auth Platform) → เลือก External → ใส่ชื่อแอปกับอีเมล → หน้า Audience เพิ่มอีเมล Google ของคุณเป็น Test user</li>
+<li>Clients (Credentials) → Create OAuth client → ชนิด <b>Web application</b> → Authorized JavaScript origins ใส่ <b>https://iikingkong.github.io</b> → Create</li>
+<li>คัดลอก Client ID (ลงท้าย .apps.googleusercontent.com) มาใส่ช่องข้างบน</li>
+<li>กด 📤 ครั้งแรกจะมีหน้าต่างล็อกอิน Google ถ้าขึ้นว่า "Google hasn't verified this app" ให้กด Continue</li></ol>
+<p class="mut" style="margin:6px 0 0">โปรเจกต์ใหม่ที่ยังไม่ผ่านการตรวจของ YouTube คลิปจะถูกตั้งเป็น "ส่วนตัว" อัตโนมัติ เปิด YouTube Studio แล้วเปลี่ยนเป็นสาธารณะเอง (หรือยื่นขอตรวจเพื่อให้โพสต์สาธารณะได้เลย) · ใช้ได้บนลิงก์ GitHub</p></details>
 <p class="mut" style="margin:0" id="envNote"></p>
 </div></details>
 </div>
@@ -159,6 +168,9 @@ video{width:100%;border-radius:12px;border:3px solid var(--line);margin-top:10px
 <select id="maxd"><option value="170" selected>ไม่เกิน 2:50</option><option value="0">ไม่เร่งเสียง</option><option value="60">ไม่เกิน 1:00</option></select>
 </div>
 <div class="row" style="margin-top:10px"><button class="btn go" id="bExport" disabled>ส่งออก MP4</button><button class="btn alt" id="bSave" disabled>💾 บันทึกวิดีโอ</button></div>
+<div class="row" style="margin-top:8px"><button class="btn alt" id="bYT" disabled>📤 โพสต์ YouTube Shorts</button><select id="ytPriv" title="การมองเห็น"><option value="public">สาธารณะ</option><option value="unlisted">ไม่เป็นสาธารณะ</option><option value="private">ส่วนตัว</option></select></div>
+<label style="display:flex;gap:8px;align-items:center;margin-top:6px;min-height:36px"><input type="checkbox" id="ytAuto"> ⚡ ทำออโต้เสร็จแล้วโพสต์ YouTube ต่อเลย</label>
+<div class="status" id="ytStat"></div>
 <div class="bar"><i id="prog"></i></div>
 <div class="status" id="eStat"></div>
 <video id="outVid" controls playsinline></video>
@@ -1684,7 +1696,7 @@ SHOW THE STORY: each scene depicts what the narration is talking about at that m
 Rules: every scene has 2-5 items (1 main subject, at most 1 supporting object, 1-2 short labels); time each item's "at" to the moment the narration mentions it; keep text Thai, short, never a copy of the subtitle; at most 3 labels visible at once and spread them vertically (y 0.25-0.75) so they don't overlap each other, objects, or characters' heads (characters occupy y>0.55 near their x);  use space/moon/sky backgrounds for space topics, night or ghost settings for horror, etc.; real named people must NOT be drawn as characters — show their name on a label instead; use "big" for years and key numbers. In "warnings" (Thai), list factual errors or misspellings you notice in the script (or [] if none).`;
 const IN_CLAUDE = !!window.claude;
 const keyGet = id => { try { return localStorage.getItem('dcs_' + id) || ''; } catch (e) { return ''; } };
-['kAnt', 'mAnt', 'kOai', 'mGpt', 'kEl', 'vEl', 'mEl'].forEach(id => { const el = $(id), v = keyGet(id); if (v) el.value = v; el.addEventListener('change', () => { try { localStorage.setItem('dcs_' + id, el.value.trim()); } catch (e) { } }); });
+['kAnt', 'mAnt', 'kOai', 'mGpt', 'kEl', 'vEl', 'mEl', 'kGid'].forEach(id => { const el = $(id), v = keyGet(id); if (v) el.value = v; el.addEventListener('change', () => { try { localStorage.setItem('dcs_' + id, el.value.trim()); } catch (e) { } }); });
 $('envNote').textContent = IN_CLAUDE ? 'หมายเหตุ: หน้านี้เปิดอยู่บน claude.ai ซึ่งไม่อนุญาตให้เรียก GPT หรือ ElevenLabs จากหน้าเว็บ ให้เขียนบทด้วย Claude แทน หรือเปิดไฟล์เดียวกันนี้จากเว็บของคุณเองเพื่อใช้ GPT และ ElevenLabs' : 'คีย์ถูกเก็บไว้ในเบราว์เซอร์นี้เท่านั้น';
 if (IN_CLAUDE) $('swriter').value = 'claude';
 function parseJSON(t) { t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(a >= 0 ? t.slice(a, b + 1) : t); }
@@ -2117,7 +2129,7 @@ async function renderHist() {
     const m = document.createElement('div'); m.className = 'tt'; m.textContent = `${new Date(r.ts).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })} · ${fmt(r.dur)} นาที · ${(r.size / 1048576).toFixed(1)} MB${r.genre ? ' · ' + r.genre : ''}`;
     const row = document.createElement('div'); row.className = 'row';
     const mk = (label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.addEventListener('click', fn); row.appendChild(b); return b; };
-    mk('▶ ดู', () => { S.blob = r.blob; S.filename = r.filename || 'doodle_clip.mp4'; const v = $('outVid'); v.src = URL.createObjectURL(r.blob); v.style.display = 'block'; $('bSave').disabled = false; $('eStat').textContent = 'เปิดคลิปจากประวัติ · กด 💾 บันทึกวิดีโอ ได้'; v.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    mk('▶ ดู', () => { S.blob = r.blob; S.filename = r.filename || 'doodle_clip.mp4'; const v = $('outVid'); v.src = URL.createObjectURL(r.blob); v.style.display = 'block'; $('bSave').disabled = false; $('bYT').disabled = false; S.social = r.caps || null; $('eStat').textContent = 'เปิดคลิปจากประวัติ · กด 💾 บันทึกวิดีโอ ได้'; v.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     mk('💾 บันทึก', () => { S.blob = r.blob; S.filename = r.filename || 'doodle_clip.mp4'; $('bSave').click(); });
     if (r.caps) mk('📋 แคปชั่น', () => { showCaps(r.caps); $('caps').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     if (r.script) mk('📝 ใช้บทนี้', () => { $('script').value = r.script; if (r.topic) $('topic').value = r.topic; S.scriptTopic = r.scriptTopic || ''; try { localStorage.setItem('dcs_script', r.script); } catch (e) { } ready(); $('script').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -2133,6 +2145,7 @@ async function doCaps() {
   $('bCaps').disabled = true; $('cStat').textContent = 'กำลังเขียนแคปชั่น…';
   try {
     const r = await llm(`Write Thai social captions for a short ${genre().name} video based on this narration script. Return ONLY JSON {"tiktok":string,"yt_title":string,"yt_desc":string,"facebook":string,"oneliner":string,"pinned":string}. TikTok: hook + 1-2 emojis + 6-7 hashtags. YouTube title ends with #shorts; description 3-4 sentences + 4 hashtags. Facebook Reels: 3-4 short lines + 3 hashtags. One-liner: one punchy line. Pinned comment: starts with 📌, adds a useful fact or caveat and a question to invite comments. Stay factual; if the story is fiction or unproven, say so in the pinned comment.\n\nSCRIPT:\n${$('script').value}`, true, 'default');
+    S.social = r;
     if (S.histId) { const all = await hAll(); const rec = all.find(x => x.id === S.histId); if (rec) { rec.caps = r; await hPut(rec); renderHist(); } }
     const items = [['TikTok', r.tiktok], ['YouTube Shorts ชื่อ', r.yt_title], ['YouTube Shorts คำอธิบาย', r.yt_desc], ['Facebook Reels', r.facebook], ['One-liner', r.oneliner], ['คอมเมนต์ปักหมุด', r.pinned]];
     const box = $('caps'); box.innerHTML = '';
@@ -2142,6 +2155,56 @@ async function doCaps() {
   $('bCaps').disabled = false;
 }
 $('bCaps').addEventListener('click', () => doCaps());
+/* ================= YouTube upload ================= */
+const YT = { tok: null, exp: 0 };
+function gisLoad() { if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve(); if (YT.gl) return YT.gl; return (YT.gl = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.onload = () => res(); sc.onerror = () => { YT.gl = null; rej(new Error('โหลดระบบล็อกอิน Google ไม่ได้')); }; document.head.appendChild(sc); })); }
+function ytToken() {   // call straight from a click so the Google pop-up is allowed
+  if (YT.tok && Date.now() < YT.exp - 120000) return Promise.resolve(YT.tok);
+  const cid = $('kGid').value.trim(); if (!cid) return Promise.reject(new Error('ยังไม่ได้ใส่ Google OAuth Client ID (เปิด "ตั้งค่า API key" แล้วดูวิธีสร้าง)'));
+  if (IN_CLAUDE) return Promise.reject(new Error('บน claude.ai ล็อกอิน Google ไม่ได้ ใช้ลิงก์ GitHub'));
+  const go = () => new Promise((res, rej) => { const tc = google.accounts.oauth2.initTokenClient({ client_id: cid, scope: 'https://www.googleapis.com/auth/youtube.upload', callback: r => { if (r.error) return rej(new Error('Google: ' + r.error)); YT.tok = r.access_token; YT.exp = Date.now() + (+r.expires_in || 3600) * 1000; res(YT.tok); }, error_callback: e => rej(new Error('ล็อกอิน Google ไม่สำเร็จ' + (e && e.type === 'popup_closed' ? ' (ปิดหน้าต่างก่อน)' : e && e.type === 'popup_failed_to_open' ? ' (เบราว์เซอร์บล็อกป๊อปอัป)' : ''))) }); tc.requestAccessToken(); });
+  if (window.google && google.accounts && google.accounts.oauth2) return go();
+  return gisLoad().then(go);
+}
+function ytMeta() {
+  const so = S.social || {}, first = ($('script').value.trim().split(/\s+/).slice(0, 8).join(' ') || 'คลิปสั้น').slice(0, 80);
+  let title = String(so.yt_title || $('topic').value.trim() || first).replace(/[<>]/g, '').trim(); if (!/#shorts/i.test(title) && title.length <= 90) title += ' #Shorts'; title = title.slice(0, 100);
+  let desc = String(so.yt_desc || so.tiktok || '').replace(/[<>]/g, ''); if (!/#shorts/i.test(desc)) desc += '\n\n#Shorts'; desc = desc.slice(0, 4900);
+  const tags = [...new Set((desc.match(/#[^\s#]+/g) || []).map(t => t.slice(1)).filter(t => t.length < 30))].slice(0, 12);
+  return { title, desc, tags };
+}
+async function ytUpload(blob, onProg) {
+  const tok = await ytToken(), m = ytMeta(), priv = $('ytPriv').value;
+  const body = st => JSON.stringify({ snippet: { title: m.title, description: m.desc, tags: m.tags, categoryId: '24', defaultLanguage: 'th', defaultAudioLanguage: 'th' }, status: { privacyStatus: priv, selfDeclaredMadeForKids: false, ...st } });
+  const start = st => fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'video/mp4', 'X-Upload-Content-Length': String(blob.size) }, body: body(st) });
+  let r = await start({ containsSyntheticMedia: true }); if (r.status === 400) r = await start({});
+  if (!r.ok) { let msg = ''; try { const j = await r.json(); msg = (j.error && (j.error.errors && j.error.errors[0] && j.error.errors[0].reason || j.error.message)) || ''; } catch (e) { }
+    if (r.status === 401) YT.tok = null;
+    throw new Error('YouTube ' + r.status + (msg === 'youtubeSignupRequired' ? ' (บัญชีนี้ยังไม่มีช่อง YouTube)' : /quota/i.test(msg) ? ' (เกินโควตาวันนี้)' : r.status === 403 ? ' (ยังไม่ได้เปิด YouTube Data API หรือไม่ได้อนุญาต) ' + msg : ' ' + msg)); }
+  const loc = r.headers.get('Location'); if (!loc) throw new Error('YouTube ไม่ส่งลิงก์อัปโหลดกลับมา');
+  return await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('PUT', loc); x.setRequestHeader('Content-Type', blob.type || 'video/mp4'); x.upload.onprogress = e => e.lengthComputable && onProg && onProg(e.loaded / e.total); x.onload = () => { if (x.status >= 200 && x.status < 300) { try { ok(JSON.parse(x.responseText)); } catch (e) { ok({}); } } else no(new Error('อัปโหลดไม่สำเร็จ (' + x.status + ')')); }; x.onerror = () => no(new Error('เน็ตหลุดระหว่างอัปโหลด')); x.send(blob); });
+}
+async function doPostYT(tokP) {
+  const st = $('ytStat'); if (!S.blob) { st.textContent = 'ยังไม่มีคลิป ส่งออก MP4 ก่อน'; return false; }
+  $('bYT').disabled = true;
+  try {
+    await (tokP || ytToken());
+    if (!S.social) { st.textContent = 'กำลังเขียนชื่อและคำอธิบาย…'; try { await doCaps(); } catch (e) { } }
+    st.textContent = 'กำลังอัปโหลดขึ้น YouTube… 0%';
+    const v = await ytUpload(S.blob, f => { st.textContent = 'กำลังอัปโหลดขึ้น YouTube… ' + Math.round(f * 100) + '%'; });
+    const id = v.id, pv = v.status && v.status.privacyStatus, want = $('ytPriv').value;
+    st.innerHTML = ''; const a = document.createElement('a'); a.href = 'https://youtube.com/shorts/' + id; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '✅ โพสต์แล้ว: youtube.com/shorts/' + id; st.appendChild(a);
+    if (pv && pv !== want) { const n = document.createElement('div'); n.textContent = `YouTube ตั้งคลิปเป็น "${pv}" เพราะโปรเจกต์ Google ยังไม่ผ่านการตรวจ เปิด YouTube Studio แล้วเปลี่ยนเป็นสาธารณะได้`; st.appendChild(n); }
+    if (S.histId) { try { const all = await hAll(); const rec = all.find(x => x.id === S.histId); if (rec) { rec.yt = id; await hPut(rec); } } catch (e) { } }
+    return true;
+  } catch (e) { st.textContent = 'โพสต์ไม่สำเร็จ: ' + (e.message || e); return false; }
+  finally { $('bYT').disabled = !S.blob; }
+}
+$('bYT').addEventListener('click', () => doPostYT());
+try { $('ytAuto').checked = localStorage.getItem('dcs_ytAuto') === '1'; $('ytPriv').value = localStorage.getItem('dcs_ytPriv') || 'public'; } catch (e) { }
+$('ytAuto').addEventListener('change', () => { try { localStorage.setItem('dcs_ytAuto', $('ytAuto').checked ? '1' : '0'); } catch (e) { } });
+$('ytPriv').addEventListener('change', () => { try { localStorage.setItem('dcs_ytPriv', $('ytPriv').value); } catch (e) { } });
+if ($('kGid').value.trim() && !IN_CLAUDE) gisLoad().catch(() => { });
 
 /* ================= time stretch (WSOLA) ================= */
 function stretch(buf, rate) {
@@ -2273,7 +2336,7 @@ async function exportRealtime(rate, R) {
   return new Blob(parts, { type: mime.split(';')[0] });
 }
 async function doExport() {
-  stop(); $('bExport').disabled = true; $('bSave').disabled = true; $('outVid').style.display = 'none';
+  stop(); $('bExport').disabled = true; $('bSave').disabled = true; $('bYT').disabled = true; $('outVid').style.display = 'none';
   const md = +$('maxd').value, rate = md && S.dur > md ? S.dur / md : 1, R = +$('res').value;
   $('eStat').textContent = rate > 1 ? `เร่งเสียง ${rate.toFixed(2)} เท่า…` : 'เริ่มส่งออก…'; await tick();
   { const d = S.buf.getChannelData(0); let q = 0, m = 0; for (let i = 0; i < d.length; i += 101) { q += d[i] * d[i]; m++; } if (Math.sqrt(q / Math.max(1, m)) < 1e-4) { $('eStat').textContent = 'ไฟล์เสียงต้นฉบับเงียบ ลองสร้างเสียงหรืออัปโหลด MP3 ใหม่'; $('bExport').disabled = false; return; } }
@@ -2288,7 +2351,7 @@ async function doExport() {
       S.histId = await hSave({ ts: Date.now(), title: topic || first || S.filename, topic, genre: genre().name, dur: S.dur / rate, size: blob.size, blob, filename: S.filename, script: $('script').value, scriptTopic: S.scriptTopic || '', caps: null });
       renderHist(); }
     $('eStat').textContent = `เสร็จแล้ว · ${(blob.size / 1048576).toFixed(1)} MB · ยาว ${fmt(S.dur / rate)} · เสียง ${S.audioPath || '-'}`;
-    const v = $('outVid'); v.src = URL.createObjectURL(blob); v.style.display = 'block'; $('bSave').disabled = false;
+    const v = $('outVid'); v.src = URL.createObjectURL(blob); v.style.display = 'block'; $('bSave').disabled = false; $('bYT').disabled = false;
   } catch (e) { $('eStat').textContent = 'ส่งออกไม่สำเร็จ: ' + (e.message || e); }
   $('bExport').disabled = false;
 }
@@ -2312,7 +2375,7 @@ $('bSave').addEventListener('click', async () => {
 
 
 /* ================= one-button auto ================= */
-async function doAuto() {
+async function doAuto(ytTok) {
   const btn = $('bAuto'); btn.disabled = true;
   const say = t => { $('wStat').textContent = '⚡ ' + t; };
   try {
@@ -2340,13 +2403,14 @@ async function doAuto() {
     say('4/5 กำลังเรนเดอร์คลิป MP4…'); S.blob = null; await doExport();
     if (!S.blob) throw new Error($('eStat').textContent);
     say('5/5 กำลังเขียนแคปชั่น…'); try { await doCaps(); } catch (e) { }
+    if (ytTok) { say('กำลังโพสต์ขึ้น YouTube…'); await doPostYT(ytTok); }
     say('เสร็จแล้ว! กดปุ่ม 💾 บันทึกวิดีโอ ในขั้นที่ 4 · แคปชั่นอยู่ในขั้นที่ 5');
     $('outVid').scrollIntoView({ behavior: 'smooth', block: 'center' });
   } catch (e) { say('หยุดที่ขั้นนี้: ' + (e.message || e)); }
   btn.disabled = false;
 }
 const unlockAudio = () => { try { if (!S.unlock) { S.unlock = new (window.AudioContext || window.webkitAudioContext)(); const b = S.unlock.createBuffer(1, 1, 22050), s0 = S.unlock.createBufferSource(); s0.buffer = b; s0.connect(S.unlock.destination); s0.start(0); S.unlock.resume(); } } catch (e) { } };
-$('bAuto').addEventListener('click', () => { unlockAudio(); doAuto(); });
+$('bAuto').addEventListener('click', () => { unlockAudio(); let tp = null; if ($('ytAuto').checked) { tp = ytToken(); tp.catch(() => { }); } doAuto(tp); });
 
 /* ================= idle preview ================= */
 document.fonts.load('700 40px Mali').then(() => {
