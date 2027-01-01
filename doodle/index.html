@@ -129,8 +129,8 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <div id="imgBox"><h3 style="margin:14px 0 6px">🖼 ภาพฉากจาก GPT <span class="mut">(ใช้กับแนวภาพ "ภาพวาด AI")</span></h3>
 <div class="row"><button class="btn alt" id="bImgs">🖼 ให้ GPT วาดภาพทุกฉาก</button><select id="iq" title="คุณภาพภาพ"><option value="low">ภาพเร็ว/ถูก</option><option value="medium" selected>ภาพกลาง</option><option value="high">ภาพละเอียด (แพง)</option></select></div>
 <div class="status" id="imStat"></div><div id="imgGrid"></div>
-<div class="row" style="margin-top:6px;align-items:center"><button class="btn alt" id="bKie">🎬 ให้ Kie AI ทำฉากที่เลือกให้ขยับ</button><label style="display:flex;gap:6px;align-items:center">ออโต้เลือก<input id="kieN" type="number" min="0" max="12" value="3" style="width:56px"> ฉาก</label></div>
-<p class="mut" style="margin:4px 0 0">แตะ 🎬 มุมล่างของภาพเพื่อเลือก/ไม่เลือกฉากที่จะขยับ · ฉากละประมาณ 5 วินาที ใช้เวลา 2–5 นาที/ฉาก และเสียเครดิต Kie</p>
+<div class="row" style="margin-top:6px;align-items:center"><button class="btn alt" id="bKie">🎬 ให้ Kie AI ทำฉากที่เลือกให้ขยับ</button><label style="display:flex;gap:6px;align-items:center">ออโต้ขยับ<select id="kieN"><option value="half" selected>สุ่มครึ่งหนึ่งของฉาก</option><option value="all">ทุกฉาก</option><option value="3">3 ฉาก</option><option value="1">1 ฉาก</option><option value="0">ไม่ขยับ</option></select></label></div>
+<p class="mut" style="margin:4px 0 0">ค่าเริ่มต้น: สุ่มให้ขยับครึ่งหนึ่งของฉาก · แตะ 🎬 มุมล่างของภาพเพื่อเลือกเอง · ฉากละประมาณ 5 วินาที ใช้เวลา 2–5 นาที/ฉาก และเสียเครดิต Kie</p>
 <div class="status" id="kieStat"></div></div>
 </div>
 <div class="card">
@@ -1567,11 +1567,12 @@ async function makeVid(blob) {   // iPhone Safari only decodes a video after pla
   if (v.readyState < 2 || !v.videoWidth) throw new Error('เปิดวิดีโอที่ได้จาก Kie ไม่ได้');
   return v;
 }
-function pickAnim(n) { const L = IMG.list.filter(x => x.bmp); if (L.some(x => x.anim || x.vid) || n <= 0) return; const ppl = /คน|ตัวละคร|ชาว|เด็ก|ผู้หญิง|ผู้ชาย|นักบิน|ทหาร|person|people|man|woman|character|walk|run/i; const sc = L.map((x, i) => ({ x, s: (ppl.test(x.desc + ' ' + x.prompt) ? 2 : 0) + (i === 0 ? 1.5 : 0) + (i % 3 === 1 ? .5 : 0) })).sort((a, b) => b.s - a.s); sc.slice(0, n).forEach(o => o.x.anim = true); }
+function kieCount() { const v = $('kieN').value, L = IMG.list.filter(x => x.bmp).length; return v === 'half' ? Math.ceil(L / 2) : v === 'all' ? L : (+v || 0); }
+function pickAnim(n) { const L = IMG.list.filter(x => x.bmp); if (L.some(x => x.anim || x.vid) || n <= 0) return; if ($('kieN').value === 'half' || $('kieN').value === 'all') { const sh = L.slice(); for (let i = sh.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; } sh.slice(0, n).forEach(x => x.anim = true); return; } const ppl = /คน|ตัวละคร|ชาว|เด็ก|ผู้หญิง|ผู้ชาย|นักบิน|ทหาร|person|people|man|woman|character|walk|run/i; const sc = L.map((x, i) => ({ x, s: (ppl.test(x.desc + ' ' + x.prompt) ? 2 : 0) + (i === 0 ? 1.5 : 0) + (i % 3 === 1 ? .5 : 0) })).sort((a, b) => b.s - a.s); sc.slice(0, n).forEach(o => o.x.anim = true); }
 async function doKie(auto) {
   const st = $('kieStat'); if (!IMG.list.some(x => x.bmp)) { st.textContent = 'ยังไม่มีภาพฉาก ให้ GPT วาดก่อน'; return false; }
   if (!$('kKie').value.trim()) { st.textContent = 'ยังไม่ได้ใส่ Kie AI API key (ตั้งค่า API key)'; return false; }
-  if (auto) pickAnim(+$('kieN').value || 0);
+  if (auto) pickAnim(kieCount());
   const todo = IMG.list.filter(x => x.bmp && x.anim && !x.vid); if (!todo.length) { st.textContent = auto ? 'ไม่มีฉากที่ต้องขยับ' : 'ยังไม่ได้เลือกฉาก แตะ 🎬 ที่ภาพก่อน'; return !auto ? false : true; }
   $('bKie').disabled = true; let done = 0, fail = 0; const show = () => { st.textContent = `Kie AI กำลังทำฉากให้ขยับ ${done + fail}/${todo.length} (ฉากละ 2–5 นาที)…`; }; show();
   const work = async it => { it.vstat = 'wait'; it.verr = ''; renderImgGrid(); try { it.vid = await kieAnimate(it, (s2, sec) => { st.textContent = `Kie AI ฉาก ${it.n}: ${s2} · ${sec} วิ · เสร็จแล้ว ${done}/${todo.length}`; }); done++; } catch (e) { it.verr = e.message || String(e); it.anim = false; fail++; } it.vstat = ''; renderImgGrid(); show(); };
@@ -2257,6 +2258,8 @@ async function doPostYT(tokP, stEl) {
   finally { $('bYT').disabled = !S.blob; }
 }
 $('bYT').addEventListener('click', () => doPostYT());
+try { const kv = localStorage.getItem('dcs_kieN'); if (kv && [...$('kieN').options].some(o => o.value === kv)) $('kieN').value = kv; } catch (e) { }
+$('kieN').addEventListener('change', () => { try { localStorage.setItem('dcs_kieN', $('kieN').value); } catch (e) { } });
 try { $('ytAuto').checked = localStorage.getItem('dcs_ytAuto') === '1'; $('ytPriv').value = localStorage.getItem('dcs_ytPriv') || 'public'; } catch (e) { }
 $('ytAuto').addEventListener('change', () => { try { localStorage.setItem('dcs_ytAuto', $('ytAuto').checked ? '1' : '0'); } catch (e) { } });
 $('ytPriv').addEventListener('change', () => { try { localStorage.setItem('dcs_ytPriv', $('ytPriv').value); } catch (e) { } });
@@ -2461,7 +2464,7 @@ async function doAuto(ytTok) {
     }
     if (!$('scenes').value.trim() || S.scenesFor !== $('script').value.trim()) { say('เขียนพรอมต์ฉากตามบท…'); await doScenes(); }
     if (RM.images && (!IMG.list.length || IMG.list.some(x => x.status !== 'ok') || parseScenes($('scenes').value).scenes.some((p, i) => !IMG.list[i] || IMG.list[i].prompt !== p.prompt))) { say('GPT กำลังวาดภาพทุกฉาก (นานหน่อย)…'); if (!(await genImages(true))) throw new Error($('imStat').textContent); }
-    if (RM.images && $('kKie').value.trim() && (+$('kieN').value || 0) > 0) { say('Kie AI กำลังทำบางฉากให้ตัวละครขยับ (ฉากละ 2–5 นาที)…'); await doKie(true); }
+    if (RM.images && $('kKie').value.trim() && $('kieN').value !== '0') { say('Kie AI กำลังทำบางฉากให้ตัวละครขยับ (ฉากละ 2–5 นาที)…'); await doKie(true); }
     say(`3/5 ส่งเสียงให้ ${engine()} ทำคลิปตามพรอมต์ของคุณ (ออกแบบฉาก + ตัดต่อ)…`);
     await buildPlan(true);
     if (!S.real || !S.plan || S.plan.scenes.length < 2) { say('3/5 Claude ออกแบบไม่สำเร็จ (' + ($('pStat').textContent || '').slice(0, 80) + ') ใช้แบบอัตโนมัติจากพรอมต์ฉากแทน…'); await buildPlan(false); }
