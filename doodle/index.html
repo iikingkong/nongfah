@@ -1567,7 +1567,7 @@ async function makeVid(blob) {   // iPhone Safari only decodes a video after pla
   if (v.readyState < 2 || !v.videoWidth) throw new Error('เปิดวิดีโอที่ได้จาก Kie ไม่ได้');
   return v;
 }
-function kieCount() { const v = $('kieN').value, L = IMG.list.filter(x => x.bmp).length; return v === 'half' ? Math.ceil(L / 2) : v === 'all' ? L : (+v || 0); }
+function kieCount() { const v = $('kieN').value, L = IMG.list.filter(x => x.bmp).length; return v === 'half' ? (L % 2 && Math.random() < .5 ? Math.floor(L / 2) : Math.ceil(L / 2)) : v === 'all' ? L : (+v || 0); }
 function pickAnim(n) { const L = IMG.list.filter(x => x.bmp); if (L.some(x => x.anim || x.vid) || n <= 0) return; if ($('kieN').value === 'half' || $('kieN').value === 'all') { const sh = L.slice(); for (let i = sh.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; } sh.slice(0, n).forEach(x => x.anim = true); return; } const ppl = /คน|ตัวละคร|ชาว|เด็ก|ผู้หญิง|ผู้ชาย|นักบิน|ทหาร|person|people|man|woman|character|walk|run/i; const sc = L.map((x, i) => ({ x, s: (ppl.test(x.desc + ' ' + x.prompt) ? 2 : 0) + (i === 0 ? 1.5 : 0) + (i % 3 === 1 ? .5 : 0) })).sort((a, b) => b.s - a.s); sc.slice(0, n).forEach(o => o.x.anim = true); }
 async function doKie(auto) {
   const st = $('kieStat'); if (!IMG.list.some(x => x.bmp)) { st.textContent = 'ยังไม่มีภาพฉาก ให้ GPT วาดก่อน'; return false; }
