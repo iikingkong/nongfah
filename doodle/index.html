@@ -1556,8 +1556,15 @@ async function kieAnimate(it, onStat) {
     if (d.state === 'fail') throw new Error('Kie สร้างวิดีโอไม่สำเร็จ: ' + (d.failMsg || d.failCode || '')); }
   if (!url) throw new Error('รอนานเกิน 12 นาที หรือไม่ได้ลิงก์วิดีโอ');
   let blob; try { blob = await (await fetch(url)).blob(); } catch (e) { throw new Error('ดาวน์โหลดวิดีโอจาก Kie ไม่ได้ (เว็บปลายทางไม่อนุญาต)'); }
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(blob);
-  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('เปิดวิดีโอไม่ได้')); setTimeout(ok, 15000); });
+  return await makeVid(blob);
+}
+async function makeVid(blob) {   // iPhone Safari only decodes a video after play() has been called once
+  const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; v.src = URL.createObjectURL(blob);
+  v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(v);
+  await new Promise(ok => { let d = false; const f = () => { if (!d) { d = true; ok(); } }; v.addEventListener('loadeddata', f, { once: true }); v.addEventListener('canplay', f, { once: true }); v.onerror = f; setTimeout(f, 15000); try { v.load(); } catch (e) { } });
+  try { await v.play(); } catch (e) { } try { v.pause(); v.currentTime = 0; } catch (e) { }
+  await new Promise(ok => { if (v.readyState >= 2) return ok(); v.addEventListener('seeked', ok, { once: true }); setTimeout(ok, 3000); });
+  if (v.readyState < 2 || !v.videoWidth) throw new Error('เปิดวิดีโอที่ได้จาก Kie ไม่ได้');
   return v;
 }
 function pickAnim(n) { const L = IMG.list.filter(x => x.bmp); if (L.some(x => x.anim || x.vid) || n <= 0) return; const ppl = /คน|ตัวละคร|ชาว|เด็ก|ผู้หญิง|ผู้ชาย|นักบิน|ทหาร|person|people|man|woman|character|walk|run/i; const sc = L.map((x, i) => ({ x, s: (ppl.test(x.desc + ' ' + x.prompt) ? 2 : 0) + (i === 0 ? 1.5 : 0) + (i % 3 === 1 ? .5 : 0) })).sort((a, b) => b.s - a.s); sc.slice(0, n).forEach(o => o.x.anim = true); }
@@ -1570,7 +1577,7 @@ async function doKie(auto) {
   const work = async it => { it.vstat = 'wait'; it.verr = ''; renderImgGrid(); try { it.vid = await kieAnimate(it, (s2, sec) => { st.textContent = `Kie AI ฉาก ${it.n}: ${s2} · ${sec} วิ · เสร็จแล้ว ${done}/${todo.length}`; }); done++; } catch (e) { it.verr = e.message || String(e); it.anim = false; fail++; } it.vstat = ''; renderImgGrid(); show(); };
   const q = todo.slice(); await Promise.all([0, 1, 2].map(async () => { while (q.length) await work(q.shift()); }));
   $('bKie').disabled = false; const errs = todo.filter(x => x.verr).map(x => 'ฉาก ' + x.n + ': ' + x.verr);
-  st.textContent = `ขยับได้ ${done}/${todo.length} ฉาก` + (errs.length ? ' · ' + errs[0] : ''); if (!S.playing && S.real) try { draw(); } catch (e) { }
+  st.textContent = `ขยับได้ ${done}/${todo.length} ฉาก` + (errs.length ? ' · ปัญหา: ' + errs.join(' | ') : '') + (done ? ' · กดเล่นตัวอย่างหรือส่งออกใหม่เพื่อดูฉากที่ขยับ' : ''); if (!S.playing && S.real) try { draw(); } catch (e) { }
   return done > 0;
 }
 $('bKie').addEventListener('click', () => doKie(false));
@@ -1587,7 +1594,7 @@ function drawKB(c, bmp, sc, T, a = 1) {
 }
 function renderImgScene(c, T, sc) {
   c.fillStyle = '#efe6d2'; c.fillRect(0, 0, W0, H0);
-  const vv = vidFor(sc); if (vv && vv.readyState >= 2) { const lt = T - sc.start, t = Math.min(Math.max(0, lt), (vv.duration || 5) - .05); if (!S.exporting && Math.abs(vv.currentTime - t) > .25) { try { vv.currentTime = t; } catch (e) { } } const sc2 = Math.max(W0 / vv.videoWidth, H0 / vv.videoHeight) * (1 + Math.max(0, lt - (vv.duration || 5)) * .015), w = vv.videoWidth * sc2, h = vv.videoHeight * sc2; c.drawImage(vv, (W0 - w) / 2, (H0 - h) / 2, w, h); return; }
+  const vv = vidFor(sc); if (vv && vv.readyState >= 2) { const lt = T - sc.start, t = Math.min(Math.max(0, lt), (vv.duration || 5) - .05); if (Math.abs(vv.currentTime - t) > .3) { try { vv.currentTime = t; } catch (e) { } } if (S.playing && lt < (vv.duration || 5) - .1) { if (vv.paused) vv.play().catch(() => { }); } else if (!vv.paused) vv.pause(); const sc2 = Math.max(W0 / vv.videoWidth, H0 / vv.videoHeight) * (1 + Math.max(0, lt - (vv.duration || 5)) * .015), w = vv.videoWidth * sc2, h = vv.videoHeight * sc2; c.drawImage(vv, (W0 - w) / 2, (H0 - h) / 2, w, h); return; }
   const bmp = imgFor(sc); if (!bmp) { (BG.paper)(c); txt(c, 'ภาพฉากนี้ยังไม่พร้อม', W0 / 2, H0 * .45, 44, INK); return; }
   const lt = T - sc.start, i = S.plan.scenes.indexOf(sc), prev = i > 0 ? S.plan.scenes[i - 1] : null;
   if (prev && (sc.trans || 'fade') === 'fade' && lt < .6) { const pb = imgFor(prev); if (pb) drawKB(c, pb, prev, T); drawKB(c, bmp, sc, T, ease(clamp(lt / .6))); }
