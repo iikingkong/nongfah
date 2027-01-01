@@ -16,7 +16,8 @@ h1,h2{font-family:Mali,system-ui;line-height:1.1;margin:0}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.imc{position:relative;width:64px;height:96px;border-radius:8px;background:#e9e2d0 center/cover;display:inline-block;margin:4px;cursor:pointer;border:2px solid #0002;vertical-align:top}.imc b{position:absolute;left:4px;top:2px;font-size:12px;color:#fff;text-shadow:0 0 3px #000}.imc i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
+.imc{position:relative;width:64px;height:96px;border-radius:8px;background:#e9e2d0 center/cover;display:inline-block;margin:4px;cursor:pointer;border:2px solid #0002;vertical-align:top}.imc b{position:absolute;left:4px;top:2px;font-size:12px;color:#fff;text-shadow:0 0 3px #000}.imc .mv{position:absolute;right:2px;bottom:2px;font-size:16px;background:#0008;border-radius:6px;padding:0 3px;font-style:normal;opacity:.45}.imc .mv.on{opacity:1;background:#e8573a}.imc .mv.ok{opacity:1;background:#2f9f5a}
+.imc i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
 </style>
 </head>
 <body>
@@ -97,6 +98,8 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <label>ElevenLabs API key<input id="kEl" type="password" autocomplete="off" class="kin"></label>
 <label>Voice ID<input id="vEl" value="pNInz6obpgDQGcFmaJgB" class="kin"></label>
 <label>โมเดลเสียง<input id="mEl" value="eleven_v3" class="kin"></label>
+<label>Kie AI API key (ให้ตัวละครขยับสมจริงในโหมดภาพวาด AI)<input id="kKie" type="password" autocomplete="off" class="kin"></label>
+<label>โมเดลวิดีโอ Kie<select id="mKie" class="kin"><option value="kling-2.6/image-to-video">Kling 2.6 (แนะนำ)</option><option value="kling/v2-5-turbo-image-to-video-pro">Kling 2.5 Turbo Pro</option></select></label>
 <label>Google OAuth Client ID (สำหรับโพสต์ YouTube)<input id="kGid" autocomplete="off" class="kin" placeholder="xxxx.apps.googleusercontent.com"></label>
 <details style="margin:4px 0 8px"><summary style="cursor:pointer">วิธีสร้าง Client ID (ทำครั้งเดียว ~10 นาที)</summary><ol style="margin:6px 0 0 18px;padding:0;line-height:1.6">
 <li>เข้า <b>console.cloud.google.com</b> ด้วยบัญชี Google ที่เป็นเจ้าของช่อง → สร้างโปรเจกต์ใหม่</li>
@@ -125,7 +128,10 @@ select{border:3px solid var(--line);border-radius:10px;padding:8px;background:va
 <div class="status" id="scStat"></div>
 <div id="imgBox"><h3 style="margin:14px 0 6px">🖼 ภาพฉากจาก GPT <span class="mut">(ใช้กับแนวภาพ "ภาพวาด AI")</span></h3>
 <div class="row"><button class="btn alt" id="bImgs">🖼 ให้ GPT วาดภาพทุกฉาก</button><select id="iq" title="คุณภาพภาพ"><option value="low">ภาพเร็ว/ถูก</option><option value="medium" selected>ภาพกลาง</option><option value="high">ภาพละเอียด (แพง)</option></select></div>
-<div class="status" id="imStat"></div><div id="imgGrid"></div></div>
+<div class="status" id="imStat"></div><div id="imgGrid"></div>
+<div class="row" style="margin-top:6px;align-items:center"><button class="btn alt" id="bKie">🎬 ให้ Kie AI ทำฉากที่เลือกให้ขยับ</button><label style="display:flex;gap:6px;align-items:center">ออโต้เลือก<input id="kieN" type="number" min="0" max="12" value="3" style="width:56px"> ฉาก</label></div>
+<p class="mut" style="margin:4px 0 0">แตะ 🎬 มุมล่างของภาพเพื่อเลือก/ไม่เลือกฉากที่จะขยับ · ฉากละประมาณ 5 วินาที ใช้เวลา 2–5 นาที/ฉาก และเสียเครดิต Kie</p>
+<div class="status" id="kieStat"></div></div>
 </div>
 <div class="card">
 <h2><span class="n">3</span>ออกแบบฉากและตัดต่อ</h2>
@@ -1529,9 +1535,46 @@ function renderImgGrid() {
   const g = $('imgGrid'); if (!g) return; g.innerHTML = '';
   IMG.list.forEach((it, i) => { const d = document.createElement('div'); d.className = 'imc'; d.title = it.err || it.desc || it.prompt;
     if (it.blob) { if (!it.url) it.url = URL.createObjectURL(it.blob); d.style.backgroundImage = `url(${it.url})`; }
-    d.innerHTML = `<b>${it.n}</b>${it.status === 'wait' ? '<i>⏳</i>' : it.status === 'err' ? '<i>⚠️</i>' : it.status === 'todo' ? '<i>…</i>' : ''}`;
-    d.addEventListener('click', () => { if (it.status === 'wait') return; it.url = null; genOne(i); }); g.appendChild(d); });
+    d.innerHTML = `<b>${it.n}</b>${it.status === 'wait' || it.vstat === 'wait' ? '<i>⏳</i>' : it.status === 'err' ? '<i>⚠️</i>' : it.status === 'todo' ? '<i>…</i>' : ''}<span class="mv${it.vid ? ' ok' : it.anim ? ' on' : ''}" title="${(it.verr || '').replace(/"/g, '')}">🎬</span>`;
+    d.querySelector('.mv').addEventListener('click', ev => { ev.stopPropagation(); if (it.vid) { if (!confirm('ลบวิดีโอที่ขยับแล้วของฉากนี้?')) return; it.vid = null; it.anim = false; } else it.anim = !it.anim; renderImgGrid(); if (!S.playing && S.real) try { draw(); } catch (e) { } });
+    d.addEventListener('click', () => { if (it.status === 'wait') return; it.url = null; it.vid = null; genOne(i); }); g.appendChild(d); });
 }
+/* ---- Kie AI: animate chosen scenes ---- */
+async function kieReq(url, opt = {}) { const key = $('kKie').value.trim(); if (!key) throw new Error('ยังไม่ได้ใส่ Kie AI API key'); const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', ...(opt.headers || {}) } }); const j = await r.json().catch(() => ({})); if (!r.ok || (j.code && j.code !== 200)) throw new Error('Kie ' + (j.code || r.status) + ': ' + (j.msg || j.message || '') + (r.status === 401 || j.code === 401 ? ' (key ไม่ถูกต้อง)' : j.code === 402 ? ' (เครดิตไม่พอ)' : '')); return j; }
+function bmpJpeg(bmp) { const w = 720, h = Math.round(w * bmp.height / bmp.width), cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = h; cv2.getContext('2d').drawImage(bmp, 0, 0, w, h); return cv2.toDataURL('image/jpeg', .9); }
+async function kieAnimate(it, onStat) {
+  const up = await kieReq('https://kieai.redpandaai.co/api/file-base64-upload', { method: 'POST', body: JSON.stringify({ base64Data: bmpJpeg(it.bmp), uploadPath: 'images/doodle', fileName: 'scene' + it.n + '_' + Date.now() + '.jpg' }) });
+  const imgUrl = up.data && (up.data.downloadUrl || up.data.fileUrl); if (!imgUrl) throw new Error('อัปโหลดภาพไป Kie ไม่สำเร็จ');
+  const model = $('mKie').value || 'kling-2.6/image-to-video', prompt = `${it.prompt}. Bring this illustration to life: the characters move naturally and realistically (gestures, walking, facial expressions, breathing), gentle camera movement, keep the exact same art style and characters, no text, no subtitles.`.slice(0, 2400);
+  const input = model.startsWith('kling-2.6') ? { prompt, image_urls: [imgUrl], sound: false, duration: '5' } : { prompt, image_url: imgUrl, duration: '5', negative_prompt: 'text, subtitles, watermark, distorted face', cfg_scale: .5 };
+  const t = await kieReq('https://api.kie.ai/api/v1/jobs/createTask', { method: 'POST', body: JSON.stringify({ model, input }) }), id = t.data && t.data.taskId; if (!id) throw new Error('Kie ไม่ส่ง taskId กลับมา');
+  const t0 = Date.now(); let url = null;
+  while (Date.now() - t0 < 12 * 60000) { await new Promise(r => setTimeout(r, 8000));
+    const q = await kieReq('https://api.kie.ai/api/v1/jobs/recordInfo?taskId=' + encodeURIComponent(id)), d = q.data || {}; onStat && onStat(d.state, Math.round((Date.now() - t0) / 1000));
+    if (d.state === 'success') { try { const rj = typeof d.resultJson === 'string' ? JSON.parse(d.resultJson) : d.resultJson; url = rj && rj.resultUrls && rj.resultUrls[0]; } catch (e) { } break; }
+    if (d.state === 'fail') throw new Error('Kie สร้างวิดีโอไม่สำเร็จ: ' + (d.failMsg || d.failCode || '')); }
+  if (!url) throw new Error('รอนานเกิน 12 นาที หรือไม่ได้ลิงก์วิดีโอ');
+  let blob; try { blob = await (await fetch(url)).blob(); } catch (e) { throw new Error('ดาวน์โหลดวิดีโอจาก Kie ไม่ได้ (เว็บปลายทางไม่อนุญาต)'); }
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(blob);
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('เปิดวิดีโอไม่ได้')); setTimeout(ok, 15000); });
+  return v;
+}
+function pickAnim(n) { const L = IMG.list.filter(x => x.bmp); if (L.some(x => x.anim || x.vid) || n <= 0) return; const ppl = /คน|ตัวละคร|ชาว|เด็ก|ผู้หญิง|ผู้ชาย|นักบิน|ทหาร|person|people|man|woman|character|walk|run/i; const sc = L.map((x, i) => ({ x, s: (ppl.test(x.desc + ' ' + x.prompt) ? 2 : 0) + (i === 0 ? 1.5 : 0) + (i % 3 === 1 ? .5 : 0) })).sort((a, b) => b.s - a.s); sc.slice(0, n).forEach(o => o.x.anim = true); }
+async function doKie(auto) {
+  const st = $('kieStat'); if (!IMG.list.some(x => x.bmp)) { st.textContent = 'ยังไม่มีภาพฉาก ให้ GPT วาดก่อน'; return false; }
+  if (!$('kKie').value.trim()) { st.textContent = 'ยังไม่ได้ใส่ Kie AI API key (ตั้งค่า API key)'; return false; }
+  if (auto) pickAnim(+$('kieN').value || 0);
+  const todo = IMG.list.filter(x => x.bmp && x.anim && !x.vid); if (!todo.length) { st.textContent = auto ? 'ไม่มีฉากที่ต้องขยับ' : 'ยังไม่ได้เลือกฉาก แตะ 🎬 ที่ภาพก่อน'; return !auto ? false : true; }
+  $('bKie').disabled = true; let done = 0, fail = 0; const show = () => { st.textContent = `Kie AI กำลังทำฉากให้ขยับ ${done + fail}/${todo.length} (ฉากละ 2–5 นาที)…`; }; show();
+  const work = async it => { it.vstat = 'wait'; it.verr = ''; renderImgGrid(); try { it.vid = await kieAnimate(it, (s2, sec) => { st.textContent = `Kie AI ฉาก ${it.n}: ${s2} · ${sec} วิ · เสร็จแล้ว ${done}/${todo.length}`; }); done++; } catch (e) { it.verr = e.message || String(e); it.anim = false; fail++; } it.vstat = ''; renderImgGrid(); show(); };
+  const q = todo.slice(); await Promise.all([0, 1, 2].map(async () => { while (q.length) await work(q.shift()); }));
+  $('bKie').disabled = false; const errs = todo.filter(x => x.verr).map(x => 'ฉาก ' + x.n + ': ' + x.verr);
+  st.textContent = `ขยับได้ ${done}/${todo.length} ฉาก` + (errs.length ? ' · ' + errs[0] : ''); if (!S.playing && S.real) try { draw(); } catch (e) { }
+  return done > 0;
+}
+$('bKie').addEventListener('click', () => doKie(false));
+function vidFor(sc) { const n = sc.img, it = n ? (IMG.list.find(x => x.n === n) || IMG.list[n - 1]) : IMG.list[S.plan ? S.plan.scenes.indexOf(sc) : -1]; return it && it.vid ? it.vid : null; }
+async function prepVid(T) { if (!RM.images || !S.plan) return; const sc = sceneAt(T), v = vidFor(sc); if (!v || !v.duration) return; const t = Math.min(Math.max(0, T - sc.start), v.duration - .05); if (Math.abs(v.currentTime - t) < .02) return; await new Promise(r => { const d = () => { v.removeEventListener('seeked', d); r(); }; v.addEventListener('seeked', d); v.currentTime = t; setTimeout(d, 400); }); }
 function imgFor(sc) { const n = sc.img; if (n) { const it = IMG.list.find(x => x.n === n) || IMG.list[n - 1]; if (it && it.bmp) return it.bmp; } const i = S.plan ? S.plan.scenes.indexOf(sc) : -1, ok = IMG.list.filter(x => x.bmp); if (!ok.length) return null; const it = IMG.list[i]; if (it && it.bmp) return it.bmp; const n2 = S.plan ? S.plan.scenes.length : 1; return ok[Math.min(ok.length - 1, Math.floor(Math.max(0, i) * ok.length / Math.max(1, n2)))].bmp; }
 function drawKB(c, bmp, sc, T, a = 1) {
   const u = prog(T, sc.start, sc.end), e = u * u * (3 - 2 * u), base = Math.max(W0 / bmp.width, H0 / bmp.height);
@@ -1543,6 +1586,7 @@ function drawKB(c, bmp, sc, T, a = 1) {
 }
 function renderImgScene(c, T, sc) {
   c.fillStyle = '#efe6d2'; c.fillRect(0, 0, W0, H0);
+  const vv = vidFor(sc); if (vv && vv.readyState >= 2) { const lt = T - sc.start, t = Math.min(Math.max(0, lt), (vv.duration || 5) - .05); if (!S.exporting && Math.abs(vv.currentTime - t) > .25) { try { vv.currentTime = t; } catch (e) { } } const sc2 = Math.max(W0 / vv.videoWidth, H0 / vv.videoHeight) * (1 + Math.max(0, lt - (vv.duration || 5)) * .015), w = vv.videoWidth * sc2, h = vv.videoHeight * sc2; c.drawImage(vv, (W0 - w) / 2, (H0 - h) / 2, w, h); return; }
   const bmp = imgFor(sc); if (!bmp) { (BG.paper)(c); txt(c, 'ภาพฉากนี้ยังไม่พร้อม', W0 / 2, H0 * .45, 44, INK); return; }
   const lt = T - sc.start, i = S.plan.scenes.indexOf(sc), prev = i > 0 ? S.plan.scenes[i - 1] : null;
   if (prev && (sc.trans || 'fade') === 'fade' && lt < .6) { const pb = imgFor(prev); if (pb) drawKB(c, pb, prev, T); drawKB(c, bmp, sc, T, ease(clamp(lt / .6))); }
@@ -1696,7 +1740,7 @@ SHOW THE STORY: each scene depicts what the narration is talking about at that m
 Rules: every scene has 2-5 items (1 main subject, at most 1 supporting object, 1-2 short labels); time each item's "at" to the moment the narration mentions it; keep text Thai, short, never a copy of the subtitle; at most 3 labels visible at once and spread them vertically (y 0.25-0.75) so they don't overlap each other, objects, or characters' heads (characters occupy y>0.55 near their x);  use space/moon/sky backgrounds for space topics, night or ghost settings for horror, etc.; real named people must NOT be drawn as characters — show their name on a label instead; use "big" for years and key numbers. In "warnings" (Thai), list factual errors or misspellings you notice in the script (or [] if none).`;
 const IN_CLAUDE = !!window.claude;
 const keyGet = id => { try { return localStorage.getItem('dcs_' + id) || ''; } catch (e) { return ''; } };
-['kAnt', 'mAnt', 'kOai', 'mGpt', 'kEl', 'vEl', 'mEl', 'kGid'].forEach(id => { const el = $(id), v = keyGet(id); if (v) el.value = v; el.addEventListener('change', () => { try { localStorage.setItem('dcs_' + id, el.value.trim()); } catch (e) { } }); });
+['kAnt', 'mAnt', 'kOai', 'mGpt', 'kEl', 'vEl', 'mEl', 'kGid', 'kKie', 'mKie'].forEach(id => { const el = $(id), v = keyGet(id); if (v) el.value = v; el.addEventListener('change', () => { try { localStorage.setItem('dcs_' + id, el.value.trim()); } catch (e) { } }); });
 $('envNote').textContent = IN_CLAUDE ? 'หมายเหตุ: หน้านี้เปิดอยู่บน claude.ai ซึ่งไม่อนุญาตให้เรียก GPT หรือ ElevenLabs จากหน้าเว็บ ให้เขียนบทด้วย Claude แทน หรือเปิดไฟล์เดียวกันนี้จากเว็บของคุณเองเพื่อใช้ GPT และ ElevenLabs' : 'คีย์ถูกเก็บไว้ในเบราว์เซอร์นี้เท่านั้น';
 if (IN_CLAUDE) $('swriter').value = 'claude';
 function parseJSON(t) { t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(a >= 0 ? t.slice(a, b + 1) : t); }
@@ -2302,7 +2346,7 @@ async function exportWebCodecs(rate, R) {
   const outDur = S.dur / rate, nf = Math.ceil(outDur * FPS);
   for (let f = 0; f < nf; f++) {
     if (err) throw err;
-    c.setTransform(Wd / W0, 0, 0, Hd / H0, 0, 0); drawFrame(c, Math.min(S.dur - .001, f / FPS * rate));
+    { const Tf = Math.min(S.dur - .001, f / FPS * rate); await prepVid(Tf); c.setTransform(Wd / W0, 0, 0, Hd / H0, 0, 0); drawFrame(c, Tf); }
     const vf = new VideoFrame(oc, { timestamp: Math.round(f / FPS * 1e6), duration: Math.round(1e6 / FPS) }); ve.encode(vf, { keyFrame: f % 60 === 0 }); vf.close();
     if (ve.encodeQueueSize > 8) await new Promise(r => { const w = () => ve.encodeQueueSize > 4 ? setTimeout(w, 5) : r(); w(); });
     if (f % 10 === 0) { $('prog').style.width = (f / nf * 100).toFixed(1) + '%'; $('eStat').textContent = `กำลังสร้างวิดีโอ ${Math.round(f / nf * 100)}% (เฟรม ${f}/${nf})`; await tick(); }
@@ -2396,6 +2440,7 @@ async function doAuto(ytTok) {
     }
     if (!$('scenes').value.trim() || S.scenesFor !== $('script').value.trim()) { say('เขียนพรอมต์ฉากตามบท…'); await doScenes(); }
     if (RM.images && (!IMG.list.length || IMG.list.some(x => x.status !== 'ok') || parseScenes($('scenes').value).scenes.some((p, i) => !IMG.list[i] || IMG.list[i].prompt !== p.prompt))) { say('GPT กำลังวาดภาพทุกฉาก (นานหน่อย)…'); if (!(await genImages(true))) throw new Error($('imStat').textContent); }
+    if (RM.images && $('kKie').value.trim() && (+$('kieN').value || 0) > 0) { say('Kie AI กำลังทำบางฉากให้ตัวละครขยับ (ฉากละ 2–5 นาที)…'); await doKie(true); }
     say(`3/5 ส่งเสียงให้ ${engine()} ทำคลิปตามพรอมต์ของคุณ (ออกแบบฉาก + ตัดต่อ)…`);
     await buildPlan(true);
     if (!S.real || !S.plan || S.plan.scenes.length < 2) { say('3/5 Claude ออกแบบไม่สำเร็จ (' + ($('pStat').textContent || '').slice(0, 80) + ') ใช้แบบอัตโนมัติจากพรอมต์ฉากแทน…'); await buildPlan(false); }
