@@ -177,6 +177,7 @@ video{width:100%;border-radius:12px;border:3px solid var(--line);margin-top:10px
 <div class="row" style="margin-top:8px"><button class="btn alt" id="bYT" disabled>📤 โพสต์ YouTube Shorts</button><select id="ytPriv" title="การมองเห็น"><option value="public">สาธารณะ</option><option value="unlisted">ไม่เป็นสาธารณะ</option><option value="private">ส่วนตัว</option></select></div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:6px;min-height:36px"><input type="checkbox" id="ytAuto"> ⚡ ทำออโต้เสร็จแล้วโพสต์ YouTube ต่อเลย</label>
 <div class="status" id="ytStat"></div>
+<div id="bgNote" style="display:none;margin-top:8px;padding:10px;border-radius:12px;background:#fff6d6;border:2px solid #e9c46a;font-size:14px;line-height:1.5">⏳ กำลังทำคลิป · จอจะไม่ดับเอง · ใช้แอปอื่นได้ แต่บน iPhone งานจะหยุดชั่วคราวตอนออกจากหน้านี้ และทำต่อเองเมื่อกลับมา · เสร็จแล้วมีเสียงเตือน</div>
 <div class="bar"><i id="prog"></i></div>
 <div class="status" id="eStat"></div>
 <video id="outVid" controls playsinline></video>
@@ -2175,10 +2176,13 @@ async function renderHist() {
     const mk = (label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.addEventListener('click', fn); row.appendChild(b); return b; };
     mk('▶ ดู', () => { S.blob = r.blob; S.filename = r.filename || 'doodle_clip.mp4'; const v = $('outVid'); v.src = URL.createObjectURL(r.blob); v.style.display = 'block'; $('bSave').disabled = false; $('bYT').disabled = false; S.social = r.caps || null; $('eStat').textContent = 'เปิดคลิปจากประวัติ · กด 💾 บันทึกวิดีโอ ได้'; v.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     mk('💾 บันทึก', () => { S.blob = r.blob; S.filename = r.filename || 'doodle_clip.mp4'; $('bSave').click(); });
+    const yst = document.createElement('div'); yst.className = 'tt';
+    if (r.yt) { const a = document.createElement('a'); a.href = 'https://youtube.com/shorts/' + r.yt; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '✅ โพสต์แล้ว youtube.com/shorts/' + r.yt; yst.appendChild(a); }
+    mk(r.yt ? '📤 โพสต์อีกครั้ง' : '📤 โพสต์ YouTube', () => { S.blob = r.blob; S.social = r.caps || null; S.histId = r.id; doPostYT(null, yst).then(ok => { if (ok) renderHist(); }); });
     if (r.caps) mk('📋 แคปชั่น', () => { showCaps(r.caps); $('caps').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     if (r.script) mk('📝 ใช้บทนี้', () => { $('script').value = r.script; if (r.topic) $('topic').value = r.topic; S.scriptTopic = r.scriptTopic || ''; try { localStorage.setItem('dcs_script', r.script); } catch (e) { } ready(); $('script').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     const del = mk('🗑 ลบ', async () => { if (del.dataset.c) { await hDel(r.id); renderHist(); } else { del.dataset.c = 1; del.textContent = 'แตะอีกครั้งเพื่อลบ'; setTimeout(() => { del.dataset.c = ''; del.textContent = '🗑 ลบ'; }, 3000); } }, 'del');
-    d.append(t, m, row); box.appendChild(d);
+    d.append(t, m, row, yst); box.appendChild(d);
   }
   if (all.length > SHOW) { const b = document.createElement('button'); b.className = 'btn alt'; b.style.width = '100%'; b.style.marginTop = '6px'; b.textContent = S.histMore ? '▲ ย่อ แสดงแค่ล่าสุด' : `▼ ดูทั้งหมด (${all.length} คลิป)`; b.addEventListener('click', () => { S.histMore = !S.histMore; renderHist(); }); box.appendChild(b); }
 }
@@ -2228,11 +2232,12 @@ async function ytUpload(blob, onProg) {
   const loc = r.headers.get('Location'); if (!loc) throw new Error('YouTube ไม่ส่งลิงก์อัปโหลดกลับมา');
   return await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('PUT', loc); x.setRequestHeader('Content-Type', blob.type || 'video/mp4'); x.upload.onprogress = e => e.lengthComputable && onProg && onProg(e.loaded / e.total); x.onload = () => { if (x.status >= 200 && x.status < 300) { try { ok(JSON.parse(x.responseText)); } catch (e) { ok({}); } } else no(new Error('อัปโหลดไม่สำเร็จ (' + x.status + ')')); }; x.onerror = () => no(new Error('เน็ตหลุดระหว่างอัปโหลด')); x.send(blob); });
 }
-async function doPostYT(tokP) {
-  const st = $('ytStat'); if (!S.blob) { st.textContent = 'ยังไม่มีคลิป ส่งออก MP4 ก่อน'; return false; }
+async function doPostYT(tokP, stEl) {
+  const tk = tokP || ytToken(); tk.catch(() => { });
+  const st = stEl || $('ytStat'); if (!S.blob) { st.textContent = 'ยังไม่มีคลิป ส่งออก MP4 ก่อน'; return false; }
   $('bYT').disabled = true;
   try {
-    await (tokP || ytToken());
+    await tk;
     if (!S.social) { st.textContent = 'กำลังเขียนชื่อและคำอธิบาย…'; try { await doCaps(); } catch (e) { } }
     st.textContent = 'กำลังอัปโหลดขึ้น YouTube… 0%';
     const v = await ytUpload(S.blob, f => { st.textContent = 'กำลังอัปโหลดขึ้น YouTube… ' + Math.round(f * 100) + '%'; });
@@ -2419,9 +2424,18 @@ $('bSave').addEventListener('click', async () => {
 
 
 /* ================= one-button auto ================= */
+/* ---- keep working while the person looks away ---- */
+const BGW = { lock: null, title: document.title, busy: 0 };
+async function bgStart() { BGW.busy++; try { if ('wakeLock' in navigator && !BGW.lock) { BGW.lock = await navigator.wakeLock.request('screen'); BGW.lock.addEventListener('release', () => { BGW.lock = null; }); } } catch (e) { } $('bgNote').style.display = 'block'; }
+function bgStop(ok) { BGW.busy = Math.max(0, BGW.busy - 1); if (BGW.busy) return; try { BGW.lock && BGW.lock.release(); } catch (e) { } BGW.lock = null; $('bgNote').style.display = 'none'; document.title = ok ? '✅ คลิปเสร็จแล้ว · ' + BGW.title : BGW.title; if (ok) { try { const ac = S.unlock || new (window.AudioContext || window.webkitAudioContext)(); [660, 880, 1320].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, ac.currentTime + i * .16); g.gain.exponentialRampToValueAtTime(.25, ac.currentTime + i * .16 + .02); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + i * .16 + .15); o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + i * .16); o.stop(ac.currentTime + i * .16 + .16); }); } catch (e) { } try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) { } setTimeout(() => { if (!BGW.busy) document.title = BGW.title; }, 60000); } }
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && BGW.busy && !BGW.lock) { try { BGW.lock = await navigator.wakeLock.request('screen'); } catch (e) { } } });
+{ const of = window.fetch.bind(window), API = /api\.anthropic\.com|api\.openai\.com|api\.elevenlabs\.io|api\.kie\.ai|kieai\.redpandaai\.co|googleapis\.com/;
+  const visible = () => document.visibilityState === 'visible' ? Promise.resolve() : new Promise(r => { const h = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', h); r(); } }; document.addEventListener('visibilitychange', h); });
+  window.fetch = async (u, o) => { const url = typeof u === 'string' ? u : (u && u.url) || ''; if (!API.test(url)) return of(u, o); for (let k = 0; ; k++) { try { return await of(u, o); } catch (e) { if (k >= 2 || (o && o.signal && o.signal.aborted)) throw e; await visible(); await new Promise(r => setTimeout(r, 1500)); } } }; }
 async function doAuto(ytTok) {
+  await bgStart(); let okAll = false;
   const btn = $('bAuto'); btn.disabled = true;
-  const say = t => { $('wStat').textContent = '⚡ ' + t; };
+  const say = t => { try { document.title = '⏳ ' + String(t).slice(0, 40); } catch (e) { } $('wStat').textContent = '⚡ ' + t; };
   try {
     const topic = $('topic').value.trim(), want = topic + '|' + $('genre').value + '|' + $('slen').value;
     if (S.scriptTopic === undefined) { try { S.scriptTopic = localStorage.getItem('dcs_scriptTopic') || ''; } catch (e) { S.scriptTopic = ''; } }
@@ -2449,10 +2463,12 @@ async function doAuto(ytTok) {
     if (!S.blob) throw new Error($('eStat').textContent);
     say('5/5 กำลังเขียนแคปชั่น…'); try { await doCaps(); } catch (e) { }
     if (ytTok) { say('กำลังโพสต์ขึ้น YouTube…'); await doPostYT(ytTok); }
+    okAll = true;
     say('เสร็จแล้ว! กดปุ่ม 💾 บันทึกวิดีโอ ในขั้นที่ 4 · แคปชั่นอยู่ในขั้นที่ 5');
     $('outVid').scrollIntoView({ behavior: 'smooth', block: 'center' });
   } catch (e) { say('หยุดที่ขั้นนี้: ' + (e.message || e)); }
   btn.disabled = false;
+  bgStop(okAll);
 }
 const unlockAudio = () => { try { if (!S.unlock) { S.unlock = new (window.AudioContext || window.webkitAudioContext)(); const b = S.unlock.createBuffer(1, 1, 22050), s0 = S.unlock.createBufferSource(); s0.buffer = b; s0.connect(S.unlock.destination); s0.start(0); S.unlock.resume(); } } catch (e) { } };
 $('bAuto').addEventListener('click', () => { unlockAudio(); let tp = null; if ($('ytAuto').checked) { tp = ytToken(); tp.catch(() => { }); } doAuto(tp); });
