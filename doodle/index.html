@@ -2186,11 +2186,18 @@ async function renderHist() {
     mk('💾 บันทึก', () => { S.blob = r.blob; S.filename = r.filename || 'doodle_clip.mp4'; $('bSave').click(); });
     const yst = document.createElement('div'); yst.className = 'tt';
     if (r.yt) { const a = document.createElement('a'); a.href = 'https://youtube.com/shorts/' + r.yt; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '✅ โพสต์แล้ว youtube.com/shorts/' + r.yt; yst.appendChild(a); }
+    if (r.ytAt) { const s2 = document.createElement('div'); s2.textContent = '⏰ ตั้งเวลาเผยแพร่ ' + new Date(r.ytAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) + (new Date(r.ytAt) < new Date() ? ' (ถึงเวลาแล้ว)' : ''); yst.appendChild(s2); }
+    const sch = document.createElement('div'); sch.className = 'row'; sch.style.display = 'none'; sch.style.marginTop = '6px';
+    const dt = document.createElement('input'); dt.type = 'datetime-local'; const d0 = new Date(Date.now() + 3 * 3600e3); d0.setMinutes(0, 0, 0); const pad = x => String(x).padStart(2, '0'); dt.value = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}T${pad(d0.getHours())}:00`; dt.min = dt.value.slice(0, 10) + 'T00:00';
+    const ok = document.createElement('button'); ok.className = 'btn go'; ok.textContent = '✅ อัปโหลดและตั้งเวลา';
+    ok.addEventListener('click', () => { const when = new Date(dt.value); if (!dt.value || isNaN(when) || when.getTime() < Date.now() + 15 * 60e3) { yst.textContent = 'ต้องตั้งเวลาล่วงหน้าอย่างน้อย 15 นาที'; return; } S.blob = r.blob; S.social = r.caps || null; S.histId = r.id; doPostYT(null, yst, when.toISOString()).then(done => { if (done) renderHist(); }); });
+    sch.append(dt, ok);
+    mk('⏰ ตั้งเวลาโพสต์', () => { sch.style.display = sch.style.display === 'none' ? 'flex' : 'none'; });
     mk(r.yt ? '📤 โพสต์อีกครั้ง' : '📤 โพสต์ YouTube', () => { S.blob = r.blob; S.social = r.caps || null; S.histId = r.id; doPostYT(null, yst).then(ok => { if (ok) renderHist(); }); });
     if (r.caps) mk('📋 แคปชั่น', () => { showCaps(r.caps); $('caps').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     if (r.script) mk('📝 ใช้บทนี้', () => { $('script').value = r.script; if (r.topic) $('topic').value = r.topic; S.scriptTopic = r.scriptTopic || ''; try { localStorage.setItem('dcs_script', r.script); } catch (e) { } ready(); $('script').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     const del = mk('🗑 ลบ', async () => { if (del.dataset.c) { await hDel(r.id); renderHist(); } else { del.dataset.c = 1; del.textContent = 'แตะอีกครั้งเพื่อลบ'; setTimeout(() => { del.dataset.c = ''; del.textContent = '🗑 ลบ'; }, 3000); } }, 'del');
-    d.append(t, m, row, yst); box.appendChild(d);
+    d.append(t, m, row, sch, yst); box.appendChild(d);
   }
   if (all.length > SHOW) { const b = document.createElement('button'); b.className = 'btn alt'; b.style.width = '100%'; b.style.marginTop = '6px'; b.textContent = S.histMore ? '▲ ย่อ แสดงแค่ล่าสุด' : `▼ ดูทั้งหมด (${all.length} คลิป)`; b.addEventListener('click', () => { S.histMore = !S.histMore; renderHist(); }); box.appendChild(b); }
 }
@@ -2229,9 +2236,9 @@ function ytMeta() {
   const tags = [...new Set((desc.match(/#[^\s#]+/g) || []).map(t => t.slice(1)).filter(t => t.length < 30))].slice(0, 12);
   return { title, desc, tags };
 }
-async function ytUpload(blob, onProg) {
-  const tok = await ytToken(), m = ytMeta(), priv = $('ytPriv').value;
-  const body = st => JSON.stringify({ snippet: { title: m.title, description: m.desc, tags: m.tags, categoryId: '24', defaultLanguage: 'th', defaultAudioLanguage: 'th' }, status: { privacyStatus: priv, selfDeclaredMadeForKids: false, ...st } });
+async function ytUpload(blob, onProg, at) {
+  const tok = await ytToken(), m = ytMeta(), priv = at ? 'private' : $('ytPriv').value;
+  const body = st => JSON.stringify({ snippet: { title: m.title, description: m.desc, tags: m.tags, categoryId: '24', defaultLanguage: 'th', defaultAudioLanguage: 'th' }, status: { privacyStatus: priv, selfDeclaredMadeForKids: false, ...(at ? { publishAt: at } : {}), ...st } });
   const start = st => fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'video/mp4', 'X-Upload-Content-Length': String(blob.size) }, body: body(st) });
   let r = await start({ containsSyntheticMedia: true }); if (r.status === 400) r = await start({});
   if (!r.ok) { let msg = ''; try { const j = await r.json(); msg = (j.error && (j.error.errors && j.error.errors[0] && j.error.errors[0].reason || j.error.message)) || ''; } catch (e) { }
@@ -2240,7 +2247,7 @@ async function ytUpload(blob, onProg) {
   const loc = r.headers.get('Location'); if (!loc) throw new Error('YouTube ไม่ส่งลิงก์อัปโหลดกลับมา');
   return await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('PUT', loc); x.setRequestHeader('Content-Type', blob.type || 'video/mp4'); x.upload.onprogress = e => e.lengthComputable && onProg && onProg(e.loaded / e.total); x.onload = () => { if (x.status >= 200 && x.status < 300) { try { ok(JSON.parse(x.responseText)); } catch (e) { ok({}); } } else no(new Error('อัปโหลดไม่สำเร็จ (' + x.status + ')')); }; x.onerror = () => no(new Error('เน็ตหลุดระหว่างอัปโหลด')); x.send(blob); });
 }
-async function doPostYT(tokP, stEl) {
+async function doPostYT(tokP, stEl, at) {
   const tk = tokP || ytToken(); tk.catch(() => { });
   const st = stEl || $('ytStat'); if (!S.blob) { st.textContent = 'ยังไม่มีคลิป ส่งออก MP4 ก่อน'; return false; }
   $('bYT').disabled = true;
@@ -2248,11 +2255,12 @@ async function doPostYT(tokP, stEl) {
     await tk;
     if (!S.social) { st.textContent = 'กำลังเขียนชื่อและคำอธิบาย…'; try { await doCaps(); } catch (e) { } }
     st.textContent = 'กำลังอัปโหลดขึ้น YouTube… 0%';
-    const v = await ytUpload(S.blob, f => { st.textContent = 'กำลังอัปโหลดขึ้น YouTube… ' + Math.round(f * 100) + '%'; });
-    const id = v.id, pv = v.status && v.status.privacyStatus, want = $('ytPriv').value;
+    const v = await ytUpload(S.blob, f => { st.textContent = 'กำลังอัปโหลดขึ้น YouTube… ' + Math.round(f * 100) + '%'; }, at);
+    const id = v.id, pv = v.status && v.status.privacyStatus, want = at ? 'private' : $('ytPriv').value;
     st.innerHTML = ''; const a = document.createElement('a'); a.href = 'https://youtube.com/shorts/' + id; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '✅ โพสต์แล้ว: youtube.com/shorts/' + id; st.appendChild(a);
     if (pv && pv !== want) { const n = document.createElement('div'); n.textContent = `YouTube ตั้งคลิปเป็น "${pv}" เพราะโปรเจกต์ Google ยังไม่ผ่านการตรวจ เปิด YouTube Studio แล้วเปลี่ยนเป็นสาธารณะได้`; st.appendChild(n); }
-    if (S.histId) { try { const all = await hAll(); const rec = all.find(x => x.id === S.histId); if (rec) { rec.yt = id; await hPut(rec); } } catch (e) { } }
+    if (at) { const n = document.createElement('div'); const gotAt = v.status && v.status.publishAt; n.textContent = gotAt ? '⏰ YouTube จะเผยแพร่เอง ' + new Date(gotAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) + ' (ปิดแอปได้เลย)' : '⚠️ อัปโหลดแล้วแต่ YouTube ไม่รับเวลาเผยแพร่ (โปรเจกต์ Google ยังไม่ผ่านการตรวจ) ต้องเข้า YouTube Studio ตั้งเวลาเอง'; st.appendChild(n); }
+    if (S.histId) { try { const all = await hAll(); const rec = all.find(x => x.id === S.histId); if (rec) { rec.yt = id; rec.ytAt = at && v.status && v.status.publishAt || null; await hPut(rec); } } catch (e) { } }
     return true;
   } catch (e) { st.textContent = 'โพสต์ไม่สำเร็จ: ' + (e.message || e); return false; }
   finally { $('bYT').disabled = !S.blob; }
